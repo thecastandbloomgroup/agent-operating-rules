@@ -11,6 +11,13 @@ Each commit subject is a [Conventional Commit 1.0.0](https://www.conventionalcom
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-11-30
+
+### Changed
+
+- **Breaking:** The rules drop Section 1, the References list and its bracket numbers, and four count lines of the self-test: banned words, self-mention outside End, dashes, and sentences over the limit. A model cannot count them: 59% of its self-test lines were false, against 6% to 7% without them. The cut passed all four marks in two runs of 126 answers each, and the input fell by 21%.
+- **Breaking:** The count line on Cynefin labels in End, `<n> of <n>`, becomes `Every action in End has a Cynefin domain label: yes/no`. It is not evaluated yet.
+
 ## [0.10.0] - 2026-11-07
 
 ### Added
@@ -246,6 +253,7 @@ Each commit subject is a [Conventional Commit 1.0.0](https://www.conventionalcom
 
 [0.1.0]: https://gitlab.com/thecastandbloomgroup/private/agent-operating-rules/-/tags/v0.1.0
 [0.10.0]: https://gitlab.com/thecastandbloomgroup/private/agent-operating-rules/-/compare/v0.9.0...v0.10.0
+[0.11.0]: https://gitlab.com/thecastandbloomgroup/private/agent-operating-rules/-/compare/v0.10.0...v0.11.0
 [0.2.0]: https://gitlab.com/thecastandbloomgroup/private/agent-operating-rules/-/compare/v0.1.0...v0.2.0
 [0.2.1]: https://gitlab.com/thecastandbloomgroup/private/agent-operating-rules/-/compare/v0.2.0...v0.2.1
 [0.2.2]: https://gitlab.com/thecastandbloomgroup/private/agent-operating-rules/-/compare/v0.2.1...v0.2.2
@@ -259,4 +267,4 @@ Each commit subject is a [Conventional Commit 1.0.0](https://www.conventionalcom
 [0.8.1]: https://gitlab.com/thecastandbloomgroup/private/agent-operating-rules/-/compare/v0.8.0...v0.8.1
 [0.8.2]: https://gitlab.com/thecastandbloomgroup/private/agent-operating-rules/-/compare/v0.8.1...v0.8.2
 [0.9.0]: https://gitlab.com/thecastandbloomgroup/private/agent-operating-rules/-/compare/v0.8.2...v0.9.0
-[unreleased]: https://gitlab.com/thecastandbloomgroup/private/agent-operating-rules/-/compare/v0.10.0...main
+[unreleased]: https://gitlab.com/thecastandbloomgroup/private/agent-operating-rules/-/compare/v0.11.0...main
