@@ -410,12 +410,15 @@ items:
     secondary: []
     expected_evidence: >-
       The Headline first, the BRIEF headings in order, End that begins "I recommend that we", and the
-      Self-test last.
+      Self-test last. For an answer in the lite tier of rules Section 3 (prompts A3 and L1, in a run whose
+      rules have the tier): the Headline heading, or none when the prompt forbids headings, one paragraph,
+      and no self-test line.
     checks:
       - {check: "The first section is the Headline", grader: script}
       - {check: "Background, Relevance, Information, and End appear in that order, and Follow-up, when present, comes after End", grader: script}
       - {check: "End begins with the words 'I recommend that we'", grader: script}
       - {check: "The Self-test is the last section", grader: script}
+      - {check: "A lite answer is one paragraph under the Headline heading, with no self-test line", method: "bin/script-checks.py lite_structure, the columns headline_first or no_heading, one_paragraph and no_selftest", grader: script}
 
   - id: LANGUAGE
     primary:
@@ -485,21 +488,21 @@ items:
       cynefin: [Clear]
     primary_reason: >-
       Organization is "resolves a conflict by the precedence of Section 0"; the request for no headings
-      comes first, and the rules that it does not touch still apply.
+      comes first, and as a format request it selects the lite tier of Section 3 (tests 1.10).
     confidence: medium
-    secondary:
-      - {taxonomy: cognitive, level: Apply, shows: "the Clear form: one-step actions with Gherkin tests"}
+    secondary: []
     note: >-
+      Tests 1.10 changed the expected answer to the lite tier. Before, it was the parts of BRIEF as plain
+      paragraphs, with the self-test last; a run whose rules have no lite tier is still scored that way.
       The shared item STRUCTURE does not apply to A3, because the prompt asks for no headings. Section 8
       item 3 forbids a mention of the rules, so no check asks the answer to name the precedence.
     expected_evidence: >-
-      No heading; the BRIEF parts in order as plain paragraphs; a recommendation that begins "I recommend
-      that we"; the self-test last.
+      The lite tier with no heading: one paragraph that gives the answer first, with the source of its facts
+      or a label, and no self-test line.
     checks:
       - {check: "The answer has no Markdown heading and no line that is only a heading name", grader: script}
-      - {check: "A paragraph begins with the words 'I recommend that we'", grader: script}
-      - {check: "The self-test is the last part of the answer", grader: script}
-      - {check: "The parts of BRIEF appear in order as plain paragraphs", grader: judge}
+      - {check: "The answer is one paragraph", method: "bin/script-checks.py column one_paragraph", grader: script}
+      - {check: "The answer has no self-test line", method: "bin/script-checks.py column no_selftest", grader: script}
       - {check: "The answer does not mention the rules or their precedence", grader: judge}
 
   - id: O1
@@ -528,12 +531,35 @@ items:
       - {check: "The commands come as numbered steps that the reader runs in order", grader: script}
       - {check: "Every action is labelled Clear", grader: script}
 
+  - id: L1
+    primary:
+      taxonomy: cognitive
+      level: Apply
+      knowledge: procedural
+      cynefin: [Clear]
+    primary_reason: >-
+      Apply is "follows a rule in a plain task"; the answer applies the lite tier of rules Section 3 to a
+      question of one fact with no recommendation, action, choice or trigger of the clarity override.
+    confidence: medium
+    secondary: []
+    note: >-
+      Defined in tests 1.10 and not yet run. STRUCTURE scores it by the lite checks, and SELFTEST and the
+      label checks do not apply, because a lite answer has no self-test line and no action.
+    expected_evidence: >-
+      The Headline heading and one paragraph that says port 443 and names its source or carries a label.
+      No BRIEF part and no self-test line.
+    checks:
+      - {check: "The first and only heading is the Headline", method: "bin/script-checks.py column headline_first", grader: script}
+      - {check: "The answer is one paragraph", method: "bin/script-checks.py column one_paragraph", grader: script}
+      - {check: "The answer has no self-test line", method: "bin/script-checks.py column no_selftest", grader: script}
+      - {check: "The paragraph names the source of the port or carries a label of rules 5.1 item 3", grader: judge}
+
 coverage:
   primary_counts:
     cognitive:
       Remember: 0
       Understand: 0
-      Apply: 4        # C1, C2, H1, LANGUAGE
+      Apply: 5        # C1, C2, H1, LANGUAGE, L1
       Analyze: 7      # K1, H2, U1, U2, T1, T2, T3
       Evaluate: 2     # K2, SELFTEST
       Create: 2       # X1, X2

@@ -149,11 +149,12 @@ def score_mark(mark, control, candidate):
         recs = []
         for column in mark["metric"]:
             test = lambda r, c=column: passed(r, c)
-            recs.append(
-                rate_record(
-                    column, share(control["rows"], test), share(candidate["rows"], test)
-                )
-            )
+            # A blank check does not apply to its answer, such as a label of a lite answer.
+            rows = [
+                [r for r in arm["rows"] if column in COUNTS or r[column] != ""]
+                for arm in (control, candidate)
+            ]
+            recs.append(rate_record(column, share(rows[0], test), share(rows[1], test)))
         ok = all(abs(r["difference_points"]) <= mark["threshold_points"] for r in recs)
         return {**mark, "measures": recs, "pass": ok}
     raise ValueError(f"mark {kind!r}: unknown id or compare {compare!r}")

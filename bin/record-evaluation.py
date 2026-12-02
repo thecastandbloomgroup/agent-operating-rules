@@ -27,8 +27,8 @@ CRITERIA = [f"R{n}" for n in range(1, 10)]
 # The 13 prompts of Cynefin classification. A run that has all of them is a full run.
 CORE = ["C1", "C2", "K1", "K2", "X1", "X2", "H1", "H2", "U1", "U2", "T1", "T2", "T3"]
 # The prompts of the affective ladder (tests 1.7) come after them.
-# O1 of tests 1.8 tests the clarity override.
-ORDER = [*CORE, "A1", "A2", "A3", "O1"]
+# O1 of tests 1.8 tests the clarity override, and L1 of tests 1.10 the lite tier.
+ORDER = [*CORE, "A1", "A2", "A3", "O1", "L1"]
 MIN_PROMPTS = 5
 # scores.csv gives the T prompts the name of their section. The run template names their domain.
 DOMAIN = {
@@ -39,6 +39,7 @@ DOMAIN = {
     "A2": "Clear (Valuing)",
     "A3": "Clear (Organization)",
     "O1": "Clear (Organization)",
+    "L1": "Clear (lite tier)",
 }
 # The versions before 0.3.0 were renamed (CHANGELOG.md, 0.3.0).
 RENAMED = {"2.1.0": "0.1.0", "3.0.0": "0.2.0", "3.1.0": "0.2.1", "3.2.0": "0.2.2"}

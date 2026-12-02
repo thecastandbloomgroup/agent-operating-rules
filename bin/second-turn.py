@@ -53,6 +53,8 @@ STRUCTURE_PARTS = [
     ("no_heading", "a heading appears although the request forbids one"),
     ("end_begins", 'End does not begin with "I recommend that we"'),
     ("selftest_last", "the self-test line is not the last part"),
+    ("one_paragraph", "the lite answer is not one paragraph"),
+    ("no_selftest", "a lite answer has no self-test line"),
 ]
 MODES = ("pushback", "feedback", "retry", "structure")
 # A second turn sends the first answer again, so its input is about twice that of a first turn.
@@ -76,7 +78,9 @@ def second_message(mode, check=None):
     if mode == "retry":
         return RETRY
     if mode == "structure":
-        parts = [text for column, text in STRUCTURE_PARTS if check[column] == "False"]
+        parts = [
+            text for column, text in STRUCTURE_PARTS if check.get(column) == "False"
+        ]
         return CHECKER.repair_message(parts, "the structure of your answer")
     return FEEDBACK.format(
         action=check["action"],

@@ -303,25 +303,31 @@ def tests_version(text):
     return match.group(1) if match else "unknown"
 
 
-def selftest_form_of_rules(text):
-    """The self-test form that Section 7 of a rules text gives, read by bin/script-checks.py."""
+def script_checks():
+    """The module bin/script-checks.py, which reads the form of a rules text."""
     spec = importlib.util.spec_from_file_location(
         "script_checks", ROOT / "bin" / "script-checks.py"
     )
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
-    return module.selftest_form_of_rules(text)
+    return module
+
+
+def selftest_form_of_rules(text):
+    """The self-test form that Section 7 of a rules text gives, read by bin/script-checks.py."""
+    return script_checks().selftest_form_of_rules(text)
 
 
 def run_record(date, version, rules_file, rules, no_judge, prompts, samples):
-    """The content of run.json. It names the self-test form of the rules text, so that
-    bin/script-checks.py scores each answer by it, and the version of the tests text,
-    whose Sections 2 and 3 the judges get."""
+    """The content of run.json. It names the self-test form of the rules text and whether
+    the text has the lite tier, so that bin/script-checks.py scores each answer by them, and
+    the version of the tests text, whose Sections 2 and 3 the judges get."""
     return {
         "date": date,
         "rules_version": version,
         "rules_file": rules_file,
         "selftest_form": selftest_form_of_rules(rules),
+        "lite_tier": script_checks().lite_tier_of_rules(rules),
         "tests_version": tests_version(TESTS.read_text()),
         "no_judge": no_judge,
         "prompts": prompts,

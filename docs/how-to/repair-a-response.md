@@ -34,6 +34,6 @@ Add `--instructions` to step 1 and step 4 when the sentence limit is 20 words, n
 
 ## What the message covers
 
-The message names each test that `--check` lists in `failures`: the sentence length, dashes, banned words, noun phrases with a verb form, gerund nouns, the Flesch-Kincaid grade, the order and layout of citations, the source-type tags, the count of questions, and the count of actions in End. It does not name the parts that the script cannot see, such as a missing Headline or a Self-test line that is not last. The study script `bin/second-turn.py` names those from `bin/script-checks.py`, with the same wording and the term "Self-test line".
+The message names each test that `--check` lists in `failures`: the sentence length, dashes, banned words, noun phrases with a verb form, gerund nouns, the Flesch-Kincaid grade, the order and layout of citations, the source-type tags, the count of questions, and the count of actions in End. The option `--tier lite` or `--tier full` adds the parts of the tier of Section 3. Then the message also names each broken part, such as a missing Headline heading. A second paragraph of a lite answer and a Self-test line that is not last are other examples. Without the option, it names no part. The study script `bin/second-turn.py` names those from `bin/script-checks.py`, with the same wording and the term "Self-test line".
 
 The [deterministic tests](../reference/deterministic-tests.md) page lists each test.

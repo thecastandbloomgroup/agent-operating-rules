@@ -110,7 +110,7 @@ This section assesses the cost of the changes of 2026-11-05 in tokens and in tur
 
 ### Input tokens
 
-- The rules file was about 5,000 tokens by this count when this section was written, and every request sends it. The rules file is now about 4,060 tokens ([cost notes](../../README.md#cost-notes)). The rule-sequence variant adds about 36 tokens, under 1% ([plan](../../tests/evaluation/results/2026-11-05-rule-sequence-plan.md)).
+- The rules file was about 5,000 tokens by this count when this section was written, and every request sends it. The rules file is now about 4,080 tokens ([cost notes](../../README.md#cost-notes)). The rule-sequence variant adds about 36 tokens, under 1% ([plan](../../tests/evaluation/results/2026-11-05-rule-sequence-plan.md)).
 - The tool suite adds about 274 tokens of tool schemas to each step of a unit. A unit of n steps also sends the rules n times, once per step, plus the growing transcript. So a four-step unit sends about four times the input of a one-step answer.
 
 ### Cache

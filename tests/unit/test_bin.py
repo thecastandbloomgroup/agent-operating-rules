@@ -3973,7 +3973,9 @@ class LiteTier(unittest.TestCase):
 
     def test_a_format_request_of_the_user_wins_and_selects_the_tier(self):
         three = rules_section(3)
-        self.assertIn("A format request of the user wins and selects the tier.", three)
+        self.assertIn(
+            "A format request in the current message wins and selects the tier.", three
+        )
         self.assertIn(
             '"No headings" or "one line only" selects lite, "full brief" selects full.',
             three,

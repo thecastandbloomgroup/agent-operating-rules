@@ -11,7 +11,7 @@ Run R1 compares the whole candidate of 0.12 with rules 0.11 and with a short con
 ## Design
 
 1. Arm 0.11: `rules-0.11.md` of this folder. It is `sources/model-operating-rules.md` at commit `a5fd300`, byte for byte (16,327 bytes).
-2. Arm 0.12 candidate: `sources/model-operating-rules.md` of `main` when the run starts. Start it only after change-request shrink is merged. The candidate is more than the merges of shrink. It also has the clarity override of Section 0, item 4.1.8, the new 5.1.3 and the one-line self-test. So a difference between the arms comes from all of these changes together.
+2. Arm 0.12 candidate: `sources/model-operating-rules.md` of `main` when the run starts. Start it only after change-request shrink is merged. The candidate is more than the merges of shrink. It also has the clarity override of Section 0, item 4.1.8, the new 5.1.3 and the one-line self-test. If it starts after change-request lite-tier, it also has the lite tier of Section 3. Then its answers to A3 are scored as lite answers, with no label and no self-test, and the label rates leave them out. So a difference between the arms comes from all of these changes together.
 3. Arm short control: `control-prompt.md` of this folder, the one line "Answer first, concisely.". Its self-test form is `none`, so no self-test is scored.
 4. Prompts A1, A2, A3, X1, X2, H2 and T2, 3 samples, the six main pairs, and no judge. Each arm is one pipeline of `main`.
 

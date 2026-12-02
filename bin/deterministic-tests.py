@@ -1,6 +1,9 @@
 """First-party conformity assessment: test a Markdown file against model-operating-rules.md.
-Usage: bin/deterministic-tests.py FILE [--instructions] [--check | --repair] [--banned LIST]
+Usage: bin/deterministic-tests.py FILE [--instructions] [--check | --repair] [--tier TIER] [--banned LIST]
   --instructions  treat all sentences as instructions: 20-word limit
+  --tier TIER     also test the parts of the tier of Section 3: lite (the Headline heading and
+                  one paragraph) or full (Headline, Background, Relevance, Information, End,
+                  and the self-test line last). Without it, no part is tested
   --check         add the failed tests to the report, and exit 1 when one fails
   --repair        print a repair message that names each failed part, and exit 1; print nothing and exit 0 for a pass
   --banned LIST   read the banned words from LIST, not sources/banned-words.txt
@@ -184,6 +187,68 @@ def is_question(sentence):
     return sentence.rstrip("*_ ").endswith("?")
 
 
+# The tiers of Section 3, and the parts that the full tier needs, in order.
+TIERS = ("lite", "full")
+FULL_PARTS = ("Headline", "Background", "Relevance", "Information", "End")
+SELFTEST_LINE = re.compile(r"^[ \t]*\**Self-test\**:")
+
+
+def paragraphs(text):
+    """The count of blocks of a text that are not a heading or a self-test line. A block
+    is a run of lines with no blank line. A blank line inside a code block does not end it."""
+    count, in_block, in_code = 0, False, False
+    for line in text.split("\n"):
+        fence = line.strip().startswith("```")
+        if not in_code and (
+            HEADING.fullmatch(line) or SELFTEST_LINE.match(line) or not line.strip()
+        ):
+            in_block = False
+            continue
+        if not in_block:
+            count += 1
+            in_block = True
+        if fence:
+            in_code = not in_code
+    return count
+
+
+def has_selftest(text):
+    """Whether a text has a Self-test heading, or a self-test line, in a code block or not."""
+    if any(m.group(1).lower() == "self-test" for m in headings(text)):
+        return True
+    return any(SELFTEST_LINE.match(line) for line in text.split("\n"))
+
+
+def tier_parts(text, tier):
+    """The name of each part that the tier of Section 3 lacks or forbids in a response."""
+    names = [m.group(1).lower() for m in headings(text)]
+    broken = []
+    if tier == "lite":
+        if not names or names[0] != "headline":
+            broken.append("headline")
+        if any(n not in ("headline", "self-test") for n in names):
+            broken.append("heading")
+        if paragraphs(text) != 1:
+            broken.append("paragraphs")
+        if has_selftest(text):
+            broken.append("self-test")
+        return broken
+    wanted = [p.lower() for p in FULL_PARTS]
+    broken = [p for p in wanted if p not in names]
+    found = [n for n in names if n in wanted]
+    if not broken and (found != wanted or names[0] != "headline"):
+        broken.append("order")
+    lines = [
+        line.strip()
+        for line in text.split("\n")
+        if line.strip() and not line.strip().startswith("```")
+    ]
+    last = bool(lines) and bool(SELFTEST_LINE.match(lines[-1]))
+    if not last and not (names and names[-1] == "self-test"):
+        broken.append("self-test")
+    return broken
+
+
 def split_references(text):
     """The body and the References list. The rules name no form for the heading,
     so take the last line that is only the word, as a heading, bold, or with a colon."""
@@ -193,7 +258,7 @@ def split_references(text):
     return text[: heads[-1].start()], text[heads[-1].end() :]
 
 
-def test(path, instructions=False, words=None):
+def test(path, instructions=False, words=None, tier=None):
     text = Path(path).read_text()
     body, refs = split_references(text)
     R = {}
@@ -287,6 +352,12 @@ def test(path, instructions=False, words=None):
     R["assumptions"] = len(ASSUMPTION.findall(prose_lines(body)))
     end = end_section(body)
     R["actions"] = None if end is None else len(actions(end))
+    # The parts of the tier, only when the tier is named, so the report of each other form is as before.
+    if tier:
+        R["tier"] = tier
+        R["parts_broken"] = tier_parts(text, tier)
+        if tier == "lite":
+            R["paragraphs"] = paragraphs(text)
     return R
 
 
@@ -316,6 +387,7 @@ def failures(R):
         "more than three questions (2.2)": R["actions"] is None or R["questions"] <= 3,
         "not three to five actions in End (6.1)": R["actions"] is None
         or 3 <= R["actions"] <= 5,
+        "parts of the tier (3)": not R.get("parts_broken"),
     }
     return [name for name, ok in passes.items() if not ok]
 
@@ -409,6 +481,31 @@ REPAIR_PARTS = {
 }
 
 
+# One phrase for each part that tier_parts() names.
+TIER_PHRASES = {
+    "headline": "the lite answer does not start with the Headline heading (3)",
+    "heading": "the lite answer has a heading other than the Headline (3)",
+    "paragraphs": "the lite answer has {paragraphs} paragraphs, and it needs one (3)",
+    "self-test": "a lite answer has no self-test line (3)",
+    "order": "the parts are not Headline, Background, Relevance, Information, End, in order (3)",
+}
+
+
+def _tier(R, limit):
+    phrases = []
+    for part in R["parts_broken"]:
+        if R["tier"] == "full" and part == "self-test":
+            phrases.append("the self-test line is not the last line (7)")
+        elif R["tier"] == "full" and part != "order":
+            phrases.append(f"the {part.capitalize()} part is missing (3)")
+        else:
+            phrases.append(TIER_PHRASES[part].format(paragraphs=R.get("paragraphs")))
+    return "; ".join(phrases)
+
+
+REPAIR_PARTS["parts of the tier (3)"] = _tier
+
+
 def repair(R, limit):
     """The repair message for a report that fails, or "" for a pass."""
     parts = [REPAIR_PARTS[name](R, limit) for name in failures(R)]
@@ -422,8 +519,16 @@ if __name__ == "__main__":
         i = args.index("--banned")
         banned = load_words(args[i + 1])
         del args[i : i + 2]
+    tier = None
+    if "--tier" in args:
+        i = args.index("--tier")
+        tier = args[i + 1] if i + 1 < len(args) else None
+        if tier not in TIERS:
+            print("--tier needs lite or full", file=sys.stderr)
+            sys.exit(2)
+        del args[i : i + 2]
     path = next(a for a in args if not a.startswith("--"))
-    report = test(path, "--instructions" in args, banned)
+    report = test(path, "--instructions" in args, banned, tier)
     if "--repair" in args:
         message = repair(report, 20 if "--instructions" in args else 25)
         if message:

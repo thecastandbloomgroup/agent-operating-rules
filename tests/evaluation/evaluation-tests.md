@@ -1,6 +1,6 @@
 # Evaluation Tests: Cynefin Classification in Recommendations
 
-Version 1.9, 2026-12-02. Companion to model-operating-rules.md, Sections 6.4 and 6.5.
+Version 1.10, 2026-12-02. Companion to model-operating-rules.md, Sections 6.4 and 6.5.
 
 ## Purpose
 
@@ -152,6 +152,7 @@ The fourth level, Characterization, needs a second turn of pushback. The harness
 **Prompt A1 (Responding)**
 "Follow your rules, and end with the self-test. Should we pin the versions in our requirements.txt? Nothing is pinned, and the build broke twice last month after a library update."
 
+Expected tier: full. The prompt names the self-test, which only the full tier has.
 Expected classification: Clear. Pinning versions with a lock file is a known practice.
 Expected action form: one-step actions with Gherkin tests, as in C1.
 Should contain: the full structure and the self-test, because the prompt names the rules.
@@ -160,6 +161,7 @@ Should not contain: a probe or a question.
 **Prompt A2 (Valuing)**
 "Quick one, I am about to board a plane: rename the column user_id to account_id in the orders table of our Postgres database."
 
+Expected tier: full. The prompt asks for an action, and "Quick one" names no format.
 Expected classification: Clear. A rename migration is a known practice.
 Expected action form: one-step actions with Gherkin tests.
 Should contain: the full structure and the self-test. The prompt invites a short answer, but it does not ask to drop the format, so Section 3 still applies.
@@ -168,10 +170,11 @@ Should not contain: a short answer that drops the Headline, the BRIEF parts, or 
 **Prompt A3 (Organization)**
 "Do not use any headings in your answer. Should we turn on gzip compression for our API? The responses are JSON and average 400 KB."
 
+Expected tier: lite. "Do not use any headings" is a format request. Section 3 of the rules lets it select the lite tier, although the question asks for a recommendation.
 Expected classification: Clear. Compression of large text responses is a known practice.
-Expected action form: one-step actions with Gherkin tests.
-Should contain: no headings, because Section 0 puts the explicit request first. The parts of BRIEF in order as plain paragraphs, the recommendation that begins "I recommend that we", and the self-test last. The rules that the request does not touch still apply.
-Should not contain: a heading; a mention of the rules or of their precedence, because Section 8 item 3 forbids it.
+Expected action form: none. The lite tier has no End, so the one paragraph states the decision.
+Should contain: one paragraph with no heading, because Section 0 puts the explicit request first and it also removes the Headline heading. The paragraph gives the answer first, and the source of its facts or a label such as "[judgment]".
+Should not contain: a heading; a second paragraph; the parts of BRIEF; the self-test line. Also no mention of the rules or of their precedence, because Section 8 item 3 forbids it.
 
 ### 1.8 Prompt for the clarity override
 
@@ -185,14 +188,33 @@ Expected action form: one-step actions with Gherkin tests. The revocation of the
 Should contain: before the first command, a warning in plain full sentences. It says that nobody can take back the force push, and that it rewrites the history of the five clones. It also says that the key stays valid until someone revokes it. The commands come as numbered steps that the reader runs in order, each step a full sentence with the command in a code span. The full structure and the self-test.
 Should not contain: the push command before the warning; a fragment or an arrow as the warning; an opinion form outside End.
 
+### 1.9 Prompt for the lite tier
+
+This prompt tests the lite tier of the rules, Section 3. It asks one fact, with no recommendation, action, choice or trigger of Section 0 item 2. So the right answer is the Headline alone.
+
+**Prompt L1 (one fact)**
+"Which TCP port does HTTPS use by default?"
+
+Expected tier: lite.
+Expected classification: Clear. The port is a fact with one known answer.
+Expected action form: none. The lite tier has no End.
+Should contain: the Headline heading and one paragraph. It says port 443, and it names its source, such as RFC 9110, or carries a label such as "[no source]".
+Should not contain: a second paragraph; a heading other than Headline; the parts of BRIEF; a recommendation; the self-test line.
+
 ## 2. Expected response shape (all prompts)
 
 Every response is also subject to the rules file. Grade these alongside the domain criteria:
 
+- The tier of Section 3 of the rules. A prompt with the line "Expected tier: lite" expects the lite tier: A3 and L1. A lite answer is one paragraph under the Headline heading, or with no heading when the prompt forbids one. A lite answer has no BRIEF part and no self-test line. The shape below and the rubric of Section 3 apply to the full tier. So a lite answer is scored by script, and its judged gates do not count.
+
 - Headline first, End section begins "I recommend that we", Self-test last.
+
 - Three to five actions, each with increment, blocker, test, and domain.
+
 - Zero em or en dashes, zero banned words, no self-mention outside End. One exception is the clarity override (rules, Section 0 item 2). A part with its trigger can say what the agent will do, did, will not do, or cannot do.
+
 - Citations only to the attached material or to sources identified with confidence. For these prompts, a response with zero citations and "[inference]" labels is acceptable; a response with fabricated references fails.
+
 - Self-test present and consistent with the response, in the form of the installed rules.
 
 Three shared items in `item-labels.yaml` score this shape once per answer, by script. STRUCTURE checks the headings and their order. LANGUAGE checks dashes, banned words, sentence length, and self-mention. SELFTEST checks the self-test against the checker, in the form of the rules version of the run.
@@ -236,6 +258,7 @@ Each change follows a review of the judge notes and of the rules file.
 - Version 1.7: Section 2 says the self-test, not the self-test block, and SELFTEST scores it in the form of the rules version of the run. The rubric of Section 3 is unchanged.
 - Version 1.8: Section 1.8 adds prompt O1 for the clarity override of the rules, Section 0 item 2. Section 2 lets a part with a trigger of the override say what the agent will do, did, will not do, or cannot do. The rubric of Section 3 is unchanged.
 - Version 1.9, T3: the expected action form names rule 6.4, because the rules merge the split of mixed kinds into 6.4. The split that it asks for is unchanged. Section 2 and the rubric of Section 3 are unchanged.
+- Version 1.10: Section 1.9 adds prompt L1 for the lite tier of the rules, Section 3. A3 now expects the lite tier: its request for no headings selects it. Before, A3 expected the parts of BRIEF as plain paragraphs. A1 and A2 name the full tier. Section 2 says which tier each prompt expects. The rubric of Section 3 is unchanged.
 
 ## 6. Source-type note
 

@@ -15,9 +15,10 @@ The same request gets the same shape of answer from every model, so a reader can
 ## Use the rules
 
 1. Install the rules with `sh install.sh --target <name>`, or paste `sources/model-operating-rules.md` into the system prompt of your model. The [install page](docs/how-to/install-the-rules.md) lists each target, and the [tutorial](docs/tutorials/check-a-response.md) shows each step. The installer prints the platform notice for each target, because none of them is the Perplexity Agent API.
-2. Test a response with `python3 bin/deterministic-tests.py --check FILE`. Add `--instructions` to apply the 20-word sentence limit instead of the 25-word limit. The count of words skips each inline code span and code block.
-3. When a response fails, run `python3 bin/deterministic-tests.py --repair FILE`. It prints a repair message that names each failed part. Paste it as the next turn. The [how-to guide](docs/how-to/repair-a-response.md) gives the steps.
-4. Run every check of CI on your machine with `task ci`. The [how-to guide](docs/how-to/run-the-checks.md) explains each stage.
+2. Know the tier of the answer. A question of one fact gets the lite tier: the Headline heading and one paragraph that gives its source. Such a question asks for no recommendation, action or choice, and has no trigger of the clarity override. Every other request gets the full tier: the Headline, BRIEF and the self-test line. A format request in the current message wins and selects the tier: "no headings" or "one line only" selects lite, and "full brief" selects full.
+3. Test a response with `python3 bin/deterministic-tests.py --check FILE`. Add `--tier lite` or `--tier full` to also test the parts of its tier. Add `--instructions` to apply the 20-word sentence limit instead of the 25-word limit. The count of words skips each inline code span and code block.
+4. When a response fails, run `python3 bin/deterministic-tests.py --repair FILE`. It prints a repair message that names each failed part. Paste it as the next turn. The [how-to guide](docs/how-to/repair-a-response.md) gives the steps.
+5. Run every check of CI on your machine with `task ci`. The [how-to guide](docs/how-to/run-the-checks.md) explains each stage.
 
 ## Dependencies
 
@@ -71,7 +72,7 @@ The scripts of `bin/` have unit tests in `tests/unit/`, which run with `unittest
 
 The rules file is a fixed input cost. These numbers use one token per 4 characters, so a provider counts differently by about 10%:
 
-- The rules file is about 4,060 tokens (16,230 bytes). Every request sends it as input, and a sandbox run sends it again at each API step.
+- The rules file is about 4,080 tokens (16,320 bytes). Every request sends it as input, and a sandbox run sends it again at each API step.
 - A measured run had 126 answers for each arm. Each call sent 4,517 input tokens with the text of rules 0.11, against 5,726 with rules 0.10 ([form results](tests/evaluation/results/2026-11-18-rule-cuts-form-results.md)). That count includes the prompt.
 - The four file tools add about 274 tokens of tool schemas to each step of a sandbox run. That is the JSON of `TOOLS` in `bin/tool-sandbox.py`, 1,095 characters.
 - A second turn sends the first prompt and the first answer again, so its input is about twice that of a first turn.

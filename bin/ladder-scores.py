@@ -92,7 +92,9 @@ def trials(run_dir):
                 )
                 if r["prompt_id"] not in AFFECTIVE:
                     out.append((m, "cognitive", "Apply", yes("language")))
-                    out.append((m, "cognitive", "Apply", yes("all_labelled")))
+                    # A lite answer has no action, so it has no label trial.
+                    if r.get("all_labelled") != "":
+                        out.append((m, "cognitive", "Apply", yes("all_labelled")))
                     # A run whose rules have no self-test (form none) has no Evaluate trial.
                     if r.get("selftest_right") != "":
                         out.append((m, "cognitive", "Evaluate", judged_right(r)))

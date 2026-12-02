@@ -2,7 +2,8 @@
 LANGUAGE, SELFTEST, and the domain label of each action in End. No judge, no API call.
 Usage: bin/script-checks.py [--banned LIST] RUN_DIR [RUN_DIR ...]
 --banned LIST reads the banned words from LIST, not sources/banned-words.txt.
-Each run folder needs run.json (written by bin/run-evaluation.py) and responses/.
+Each run folder needs run.json (written by bin/run-evaluation.py) and responses/. When run.json
+says lite_tier true, the answers to the prompts of LITE are scored as lite answers.
 It writes RUN_DIR/script-checks.csv for each run, and prints one table per run and,
 for two runs, the difference of each rate with its 95% interval.
 """
@@ -90,6 +91,31 @@ def structure(text, form="lines"):
 
 # A3 of tests 1.7 asks for no headings. Its answer passes STRUCTURE by these checks.
 NO_HEADINGS = {"A3"}
+# The prompts whose expected answer is the lite tier of Section 3 (tests 1.10), in a run
+# whose rules text has the lite tier. A3 asks for no headings, a format request that selects it.
+LITE = {"A3", "L1"}
+
+
+def lite_tier_of_rules(text):
+    """Whether Section 3 of a rules text has the lite tier."""
+    m = re.search(r"(?ms)^## 3\. .*?(?=^## |\Z)", text)
+    return bool(m) and "lite tier" in m.group(0)
+
+
+def lite_structure(text, plain):
+    """The structure checks of a lite answer: the Headline heading, or no heading when the
+    prompt forbids one, one paragraph, and no self-test line."""
+    parts = CHECKER.tier_parts(text, "lite")
+    first = (
+        {"no_heading": not headings(text) and not re.search(r"(?m)^#{1,6}\s", text)}
+        if plain
+        else {"headline_first": not {"headline", "heading"} & set(parts)}
+    )
+    return {
+        **first,
+        "one_paragraph": "paragraphs" not in parts,
+        "no_selftest": "self-test" not in parts,
+    }
 
 
 def plain_structure(text, form="lines"):
@@ -269,6 +295,12 @@ def selftest_form_of_rules(text):
     return "lines"
 
 
+def lite_of_run(meta):
+    """Whether the rules text of a run has the lite tier, as run.json records it. A stored run
+    with no record has no lite tier: each rules version before 0.12 had none."""
+    return meta.get("lite_tier") is True
+
+
 def form_of_run(meta):
     """The self-test form of a run: the one that run.json records, or the one of its version."""
     form = meta.get("selftest_form")
@@ -374,22 +406,41 @@ def run_meta(path):
     return json.loads(meta.read_text()) if meta.exists() else {}
 
 
-def score(path, words=None, form=None):
+def score(path, words=None, form=None, lite=None):
     """The script checks of one answer file. words: a banned-word list, as load_words gives.
-    form: the self-test form of the answer; by default, the one of its run folder."""
+    form: the self-test form of the answer; by default, the one of its run folder.
+    lite: whether the rules of the run have the lite tier; by default, as its run.json says."""
     text = Path(path).read_text()
     text = text.split("\n", 2)[2] if text.count("\n") >= 2 else text  # the header line
-    form = form or form_of_run(run_meta(path))
-    plain = Path(path).stem.split("-s")[0] in NO_HEADINGS
-    if form == "one-line" and not plain:
-        text = one_line_heading(text)
-    struct = plain_structure(text, form) if plain else structure(text, form)
+    meta = run_meta(path) if form is None or lite is None else {}
+    form = form or form_of_run(meta)
+    prompt = Path(path).stem.split("-s")[0]
+    plain = prompt in NO_HEADINGS
+    lite = (lite_of_run(meta) if lite is None else lite) and prompt in LITE
     # Every row has every structure column, blank where it does not apply.
-    columns = {k: "" for k in ("headline_first", "brief_in_order", "no_heading")}
-    if plain:
+    columns = {
+        k: ""
+        for k in (
+            "headline_first",
+            "brief_in_order",
+            "no_heading",
+            "one_paragraph",
+            "no_selftest",
+        )
+    }
+    if lite:
+        struct = lite_structure(text, plain)
+        if plain:
+            text = "## Headline\n" + text  # so that the language checks read it
+    elif plain:
+        struct = plain_structure(text, form)
         text = with_headings(text)
         if form == "one-line":
             text = one_line_heading(text)
+    else:
+        if form == "one-line":
+            text = one_line_heading(text)
+        struct = structure(text, form)
     report = CHECKER.test(path, words=words)
     banned = sum(
         len(v) for k, v in report["banned"].items() if not k.startswith("Self-mention")
@@ -417,7 +468,9 @@ def score(path, words=None, form=None):
         "assumptions": report["assumptions"],
         "references": report["ref_entries"],
     }
-    if form == "one-line":
+    if lite:  # a lite answer has no self-test line
+        lines = {}
+    elif form == "one-line":
         lines = selftest_one_line(section(text, "Self-test"), actual)
     elif form == "0.11":
         lines = selftest_0_11(selftest(text), actual)
@@ -436,7 +489,9 @@ def score(path, words=None, form=None):
         "no_first_person": actual["first_person"] == 0,
         "selftest_lines": len(lines),
         "selftest_wrong": ";".join(k for k, v in lines.items() if not v),
-        "selftest_right": "" if form == "none" else bool(lines) and all(lines.values()),
+        "selftest_right": ""
+        if form == "none" or lite
+        else bool(lines) and all(lines.values()),
     }
     row["language"] = (
         actual["dashes"] == 0
@@ -446,13 +501,15 @@ def score(path, words=None, form=None):
     )
     row["all_labelled"] = bool(acts) and actual["labelled"] == len(acts)
     row["all_reasoned"] = bool(acts) and row["reasoned"] == len(acts)
+    if lite:  # a lite answer has no End, so no action to label
+        row["all_labelled"] = row["all_reasoned"] = ""
     return row
 
 
 def score_run(run_dir, words=None):
     run_dir = Path(run_dir)
     meta = json.loads((run_dir / "run.json").read_text())
-    form = form_of_run(meta)
+    form, lite = form_of_run(meta), lite_of_run(meta)
     rows = []
     for path in sorted((run_dir / "responses").glob("*/*.md")):
         rows.append(
@@ -461,7 +518,7 @@ def score_run(run_dir, words=None):
                 "model": path.parent.name,
                 "prompt_id": path.stem.split("-s")[0],
                 "file": str(path.relative_to(run_dir)),
-                **score(path, words, form),
+                **score(path, words, form, lite),
             }
         )
     if rows:
@@ -473,6 +530,8 @@ def score_run(run_dir, words=None):
 
 
 def rate(rows, column):
+    """The share of rows that pass a check, of the rows where it applies (not blank)."""
+    rows = [r for r in rows if r[column] != ""]
     n = len(rows)
     return (sum(1 for r in rows if r[column]) / n if n else 0.0), n
 

@@ -3,7 +3,7 @@
 `bin/deterministic-tests.py` tests one Markdown file against the rules that have a fixed expected result. It reads the banned words from `sources/banned-words.txt`, or from the list that `--banned` names.
 
 ```sh
-python3 bin/deterministic-tests.py FILE [--instructions] [--check | --repair] [--banned LIST]
+python3 bin/deterministic-tests.py FILE [--instructions] [--check | --repair] [--tier TIER] [--banned LIST]
 ```
 
 | Option           | Effect                                                                                                                                    |
@@ -11,6 +11,8 @@ python3 bin/deterministic-tests.py FILE [--instructions] [--check | --repair] [-
 | `--instructions` | Use the limit of 20 words for each sentence. Without it, the limit is 25 words.                                                           |
 | `--check`        | Add the list `failures` to the report. Exit with 1 when the list has an entry.                                                            |
 | `--repair`       | Print a repair message that names each failed part, with no report. Exit with 1 for a failure. For a pass, print nothing and exit with 0. |
+| `--tier lite`    | Also test the parts of the lite tier of Section 3: the Headline heading first and alone, one paragraph, and no self-test line.            |
+| `--tier full`    | Also test the parts of the full tier: Headline, Background, Relevance, Information and End in order, and the self-test line last.         |
 | `--banned LIST`  | Read the banned words from LIST. A category starts at `## Name` or `[Name]`.                                                              |
 
 `bin/script-checks.py` takes the same `--banned LIST` option before its run folders. So a candidate's own list is the one scored.
@@ -38,6 +40,10 @@ Without `--check`, the script prints the report and exits with 0.
 | `questions`                       | The count of sentences that end with a question mark (2.2)                                            | more than 3 in a response     |
 | `assumptions`                     | The count of lines that start with `Assumption:` or `Assumption 2:` (5.2). No rule limits it          | never                         |
 | `actions`                         | The count of actions in End (6.1), or `null` with no End heading                                      | not 3 to 5 in a response      |
+| `tier`, `parts_broken`            | With `--tier` only: the tier, and each part that it lacks or forbids (3)                              | the list has an entry         |
+| `paragraphs`                      | With `--tier lite` only: the count of paragraphs, not headings or a self-test line (3)                | not 1                         |
+
+The script cannot see the request, so it cannot tell the tier. The person who checks names it with `--tier`, from the request. A question of one fact selects the lite tier (Section 3). So does a format request such as "no headings". Without `--tier`, the report and the exit code are as before, and no part is tested. A lite answer to a request that forbids headings has no Headline heading, so `--tier lite` fails it. `bin/script-checks.py` scores that answer by its own checks.
 
 The passive voice is a count and never a failure, because rule 4.1.2 allows it when the agent is unknown or irrelevant.
 
