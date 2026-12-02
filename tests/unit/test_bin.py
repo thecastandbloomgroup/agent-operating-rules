@@ -524,7 +524,14 @@ class RunEvaluationJudgeTries(unittest.TestCase):
                 "judge_instructions": "",
             }
             return EVAL.run_unit(
-                self.cfg, "key", Path(folder), ctx, "anthropic", self.pair, self.prompt, 1
+                self.cfg,
+                "key",
+                Path(folder),
+                ctx,
+                "anthropic",
+                self.pair,
+                self.prompt,
+                1,
             )
 
     def test_a_bad_judgment_then_a_good_one_gives_one_row_and_no_failed_call(self):
@@ -563,7 +570,7 @@ class RunEvaluationJudgeTries(unittest.TestCase):
 
     def test_the_cost_counts_each_try(self):
         calls, _, _ = self.unit([self.bad, self.bad, self.good, self.good])
-        first = [c for c in calls if c["role"] == "judge"][0]
+        first = next(c for c in calls if c["role"] == "judge")
         self.assertEqual(first["tries"], 3)
         self.assertEqual(first["input_tokens"], 30)
         self.assertEqual(first["output_tokens"], 15)
@@ -571,7 +578,7 @@ class RunEvaluationJudgeTries(unittest.TestCase):
 
     def test_a_failed_call_counts_the_cost_of_each_try(self):
         calls, _, _ = self.unit([self.bad] * EVAL.ATTEMPTS + [self.good])
-        failed = [c for c in calls if c["status"] == "failed"][0]
+        failed = next(c for c in calls if c["status"] == "failed")
         self.assertEqual(failed["input_tokens"], 10 * EVAL.ATTEMPTS)
         self.assertAlmostEqual(failed["cost_usd"], 0.01 * EVAL.ATTEMPTS)
 

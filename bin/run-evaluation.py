@@ -81,6 +81,7 @@ CALL_FIELDS = [
     "reasoning_tokens",
     "cost_usd",
     "seconds",
+    "tries",
 ]
 HEADER = (
     "date,model,provider,rules_version,prompt_id,domain,grader,"
@@ -292,6 +293,16 @@ def slug(model):
     return f"{model['model'].replace('/', '_')}@{model['effort']}"
 
 
+def add_usage(total, usage):
+    """Add the numbers of one usage dict to the total of a call, in place."""
+    for key, value in usage.items():
+        if isinstance(value, dict):
+            add_usage(total.setdefault(key, {}), value)
+        elif isinstance(value, (int, float)) and not isinstance(value, bool):
+            total[key] = total.get(key, 0) + value
+    return total
+
+
 class CallError(RuntimeError):
     """A failed call, with the usage of the API when it billed the call."""
 
@@ -421,7 +432,7 @@ def run_unit(cfg, key, run_dir, ctx, name, pair, prompt, sample):
     response_file.parent.mkdir(parents=True, exist_ok=True)
     calls, rows, errors = [], [], []
 
-    def log(role, model, usage, seconds, status="ok"):
+    def log(role, model, usage, seconds, status="ok", tries=1):
         calls.append(
             {
                 "provider": name,
@@ -445,6 +456,7 @@ def run_unit(cfg, key, run_dir, ctx, name, pair, prompt, sample):
                 ),
                 "cost_usd": usage.get("cost", {}).get("total_cost", ""),
                 "seconds": round(seconds, 1),
+                "tries": tries,
             }
         )
 
@@ -471,22 +483,42 @@ def run_unit(cfg, key, run_dir, ctx, name, pair, prompt, sample):
             report=report,
             response=answer,
         )
-        try:
-            raw, usage, seconds = call(
-                cfg, key, judge, "judge", ctx["judge_instructions"], text, ctx["schema"]
-            )
-        except CallError as error:
-            log("judge", judge, error.usage, 0, "failed")
-            errors.append(f"{stem} judge {judge['model']}: {error}")
+        # A judgment that fails check_judgment is asked for again, as a
+        # provider that cannot give the range of a score can return any number.
+        # Each try that reached the provider counts in the usage of the call.
+        total, spent, judgment, failure = {}, 0.0, None, None
+        for attempt in range(ATTEMPTS):
+            try:
+                raw, usage, seconds = call(
+                    cfg,
+                    key,
+                    judge,
+                    "judge",
+                    ctx["judge_instructions"],
+                    text,
+                    ctx["schema"],
+                )
+            except CallError as error:
+                add_usage(total, error.usage)
+                failure = error
+                break
+            add_usage(total, usage)
+            spent += seconds
+            try:
+                judgment = json.loads(raw)
+                check_judgment(judgment)
+                failure = None
+                break
+            except ValueError as error:
+                judgment, failure = None, error
+                if attempt < ATTEMPTS - 1:
+                    time.sleep(5 * 2**attempt + random.uniform(0, 5))
+        tries = attempt + 1
+        if failure is not None:
+            log("judge", judge, total, spent, "failed", tries)
+            errors.append(f"{stem} judge {judge['model']}: {failure}")
             continue
-        try:
-            judgment = json.loads(raw)
-            check_judgment(judgment)
-        except ValueError as error:
-            log("judge", judge, usage, seconds, "failed")
-            errors.append(f"{stem} judge {judge['model']}: {error}")
-            continue
-        log("judge", judge, usage, seconds)
+        log("judge", judge, total, spent, "ok", tries)
         out = run_dir / "judgments" / slug(ex) / f"{stem}.{slug(judge)}.json"
         out.parent.mkdir(parents=True, exist_ok=True)
         out.write_text(json.dumps(judgment, indent=2) + "\n")
