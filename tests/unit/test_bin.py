@@ -2967,8 +2967,9 @@ class VerbatimExemption(unittest.TestCase):
                 count += 1
         # 67 in rules 0.11. The clarity override of Section 0 adds one, and the merge
         # of 3.3 into 7 pays for it, so the count of the plan method stays at 71.
-        self.assertEqual(count, 68)
-        self.assertEqual(rule_count(RULES_PATH.read_text()), 71)
+        # Change-request shrink merges 6.7 into 6.4 and 6.8 into 2.4, so the count falls.
+        self.assertLessEqual(count, 68)
+        self.assertLessEqual(rule_count(RULES_PATH.read_text()), 71)
 
     def test_item_5_4_3_is_merged_into_5_1_3_with_no_requirement_lost(self):
         evidence = rules_section(5).split("### 5.1 ", 1)[1].split("\n### ", 1)[0]
@@ -3242,6 +3243,7 @@ class RepairMessageFollowUp(unittest.TestCase):
 
     # Dated records keep the numbers of their time.
     RECORDS = (
+        "docs/reference/rule-map.md",
         "CHANGELOG.md",
         "tests/evaluation/evaluation-results.md",
         "tests/evaluation/evaluation-scores.csv",
@@ -3249,6 +3251,9 @@ class RepairMessageFollowUp(unittest.TestCase):
         "tests/unit/test_bin.py",
     )
     STALE = (
+        # Change-request shrink: 6.7 is merged into 6.4 and 6.8 into 2.4, so no 6.7 or 6.8 is left.
+        (r"(?<![\d.])6\.[78](?![\d])", None),
+        (r"Section 6,? items? [78]\b", None),
         (r"(?<![\d.])5\.4\.[67]", None),
         (r"(?<![\d.])5\.4\.5", r"tag|source-type|P/S/T/U"),
         (r"(?<![\d.])5\.4\.4", r"user|cited by name|attach"),
@@ -3419,7 +3424,7 @@ class ClarityOverride(unittest.TestCase):
 
     # Invariant 4: the rule budget. 71 at 0.11, 70 after the merge of 3.3 into 7.
     def test_the_rule_count_by_the_plan_method_stays_at_71(self):
-        self.assertEqual(rule_count(RULES_PATH.read_text()), 71)
+        self.assertLessEqual(rule_count(RULES_PATH.read_text()), 71)
 
     # Invariant 5: no terse voice. The override makes text fuller, never shorter.
     def test_the_override_adds_no_terse_rule(self):
@@ -3486,3 +3491,342 @@ class ClarityOverride(unittest.TestCase):
         self.assertEqual(record.ORDER[-1], "O1")
         self.assertEqual(record.DOMAIN["O1"], "Clear (Organization)")
         self.assertEqual(load("ladder-scores.py").AFFECTIVE["O1"], "Organization")
+
+
+R1_PLAN = ROOT / "tests/evaluation/results/2026-12-02-rules-0.12-form-plan"
+RULES_0_11 = R1_PLAN / "rules-0.11.md"
+# The SHA-256 of sources/model-operating-rules.md at commit a5fd300 (version 0.11).
+RULES_0_11_SHA256 = "56b21839b7e49b29dcecad685b6cd30715db649de7e71f02939b349f5558acd6"
+RULES_0_11_BYTES = 16327
+RULE_MAP = ROOT / "docs/reference/rule-map.md"
+FORM_PLAN_18_NOV = (
+    ROOT / "tests/evaluation/results/2026-11-18-rule-cuts-form-plan/plan.json"
+)
+# The requirements of rules 0.11 that are not numbered items, by the names of the rule map.
+UNNUMBERED_0_11 = (
+    "header",
+    "0 keywords",
+    "0 order",
+    "0 grading",
+    "0 sequence",
+    "3 lead",
+    "3.1 lead",
+    "3.1 end",
+    "3.2 lead",
+    "3.3 last",
+    "3.3 headings",
+    "4.1 lead",
+    "4.2 lead",
+    "4.2 table",
+    "4.2 end",
+    "4.4 lead",
+    "4.5 lead",
+    "4.6 lead",
+    "4.6 end",
+    "5.1 lead",
+    "5.2 line",
+    "5.2 reasons",
+    "5.3",
+    "7 block",
+    "7 fix",
+)
+# Each unnumbered place of the new rules text that the rule map names, and a phrase that shows it.
+NEW_PLACES = {
+    "header": "Applies to every response.",
+    "0 keywords": "have the meaning of BCP 14",
+    "0 order": "When rules conflict, apply this order:",
+    "0 grading": "Grading covers only the artifacts",
+    "0 sequence": "Work in this sequence:",
+    "3 lead": "Every response MUST use a Headline followed by BRIEF",
+    "3 headings": "Headings MUST use these names:",
+    "3.1 lead": "Write the answer first, in Minto pyramid form:",
+    "3.2 lead": "You MUST include the first four.",
+    "4.2 lead": "Write for a reader at CEFR B2.",
+    "4.2 end": "measures this rule.",
+    "4.4 lead": "You MUST NOT use the words of these categories.",
+    "4.5 lead": "Use Hyland's interactive markers.",
+    "4.6 lead": "When uncertainty is material, you MUST state it",
+    "4.6 end": "You MUST state it where the recommendation depends on an uncertain fact.",
+    "5.1 lead": "Every claim that the recommendation depends on MUST carry one of:",
+    "5.2 line": "Record each assumption as one line with four fields:",
+    "5.2 reasons": "The reason for not measuring MUST be specific",
+    "5.3": "### 5.3 Alternative considered",
+    "7 line": "The last line of every response MUST be this line",
+    "7 names": "A name is yes when the response meets its rule:",
+    "7 fix": "you MUST fix the response before you send it",
+}
+
+
+def numbered_ids(text):
+    """The ID of each numbered item of a rules text: 2.4 for item 4 of Section 2, 3.1.2
+    for item 2 of 3.1, and 0.2 for item 2 of the precedence list of Section 0."""
+    ids, section = [], None
+    for line in text.splitlines():
+        head = re.match(r"#{2,3} (\d+(?:\.\d+)?)\b", line)
+        if head:
+            section = head.group(1)
+        elif section and re.match(r"\d+\. ", line):
+            ids.append(f"{section}.{line.split('.', 1)[0]}")
+    return ids
+
+
+def rule_map_rows():
+    """The rows of the table of the rule map: {old ID: (scope, new place, change)}."""
+    rows = {}
+    for line in RULE_MAP.read_text().splitlines():
+        cells = [c.strip() for c in line.strip().strip("|").split("|")]
+        if len(cells) == 4 and re.fullmatch(r"`[^`]+`", cells[0]):
+            rows[cells[0].strip("`")] = tuple(cells[1:])
+    return rows
+
+
+class Shrink(unittest.TestCase):
+    """Change-request shrink (change 2): the rules file is shorter than 0.11 in tokens, with
+    6.7 merged into 6.4 and 6.8 merged into 2.4, and a rule map shows that no requirement is lost."""
+
+    def new(self):
+        return RULES_PATH.read_text()
+
+    # Invariant 1: shorter than 0.11 by the token proxy of the repository, with no terse voice.
+    def test_the_copy_of_0_11_is_the_text_of_commit_a5fd300_byte_for_byte(self):
+        data = RULES_0_11.read_bytes()
+        self.assertEqual(len(data), RULES_0_11_BYTES)
+        self.assertEqual(hashlib.sha256(data).hexdigest(), RULES_0_11_SHA256)
+
+    def test_the_rules_file_is_shorter_than_0_11_in_tokens(self):
+        self.assertLess(RULES_PATH.stat().st_size / 4, RULES_0_11_BYTES / 4)
+
+    def test_the_rules_file_keeps_its_articles(self):
+        def share(text):
+            words = re.findall(r"[A-Za-z']+", text)
+            return sum(w.lower() in ("a", "an", "the") for w in words) / len(words)
+
+        self.assertGreaterEqual(share(self.new()), share(RULES_0_11.read_text()))
+
+    def test_the_rules_file_passes_the_checker_at_the_instruction_limit(self):
+        result = run(
+            "deterministic-tests.py", "--check", "--instructions", str(RULES_PATH)
+        )
+        self.assertEqual(result.returncode, 0, result.stdout)
+
+    # The two merges of the change.
+    def test_6_7_is_merged_into_6_4(self):
+        items = re.findall(r"(?m)^(\d+)\. (.+)$", rules_section(6))
+        self.assertEqual([n for n, _ in items], ["1", "2", "3", "4", "5", "6"])
+        item_4 = items[3][1]
+        self.assertIn("Classify each action as one of three kinds.", item_4)
+        self.assertIn(
+            "When an action mixes kinds, split it until each part has one kind.", item_4
+        )
+        self.assertIn(
+            "When you cannot classify an action, treat it as evaluative and say so.",
+            item_4,
+        )
+        self.assertIn("Write the test before the work in every kind.", item_4)
+
+    def test_6_8_is_merged_into_2_4_and_the_follow_up_names_2_4(self):
+        item_4 = re.search(r"(?m)^4\. (.+)$", rules_section(2)).group(1)
+        for sentence in (
+            "You MUST NOT ask a question and also give a recommendation that depends on its answer.",
+            "Give the recommendation for the most likely answer and log it as an assumption.",
+            "You MAY hedge the recommendation. If you do, you MUST state the condition that changes it.",
+        ):
+            self.assertIn(sentence, item_4)
+        self.assertIn(
+            "conditions that change the recommendation (Section 2 item 4)",
+            rules_section(3),
+        )
+
+    def test_6_5_is_not_merged_and_keeps_its_five_domains_and_trade_off_rules(self):
+        domains = rules_section(6).split("\n5. ", 1)[1]
+        for name in ("Clear", "Complicated", "Complex", "Chaotic", "Confused"):
+            self.assertIn(f"**{name}**", domains)
+        self.assertIn("Trade-off rules between leverage and domain:", domains)
+        self.assertIn("- Chaotic actions go first.", domains)
+
+    # Invariant 2: a rule map with a row for each requirement of 0.11 and its scope.
+    def test_the_rule_map_has_a_row_with_a_scope_for_each_requirement_of_0_11(self):
+        rows = rule_map_rows()
+        old = numbered_ids(RULES_0_11.read_text())
+        self.assertEqual(len(old), 67)
+        missing = [i for i in (*old, *UNNUMBERED_0_11) if i not in rows]
+        self.assertEqual(missing, [])
+        for key, (scope, place, change) in rows.items():
+            with self.subTest(row=key):
+                self.assertTrue(scope and place and change)
+
+    def test_each_unnumbered_line_of_0_11_with_a_key_word_has_a_row(self):
+        section, found = None, set()
+        for line in RULES_0_11.read_text().splitlines():
+            head = re.match(r"#{2,3} (\d+(?:\.\d+)?)\b", line)
+            if head:
+                section = head.group(1)
+            elif section and re.search(r"\b(MUST|SHOULD|MAY)\b", line):
+                if not re.match(r"\s*(\d+\.|-) ", line) and not line.startswith(" "):
+                    found.add(section)
+        named = {u.split(" ")[0] for u in UNNUMBERED_0_11}
+        self.assertEqual(found - named, set())
+
+    def test_each_new_place_of_the_rule_map_is_in_the_new_rules_text(self):
+        new_ids = set(numbered_ids(self.new()))
+        text = self.new()
+        for key, (_, place, _) in rule_map_rows().items():
+            with self.subTest(row=key):
+                names = re.findall(r"`([^`]+)`", place)
+                self.assertTrue(names or place.startswith("none"), place)
+                for name in names:
+                    self.assertTrue(
+                        name in new_ids or NEW_PLACES.get(name, "\0") in text,
+                        f"{key} names {name}",
+                    )
+
+    def test_the_merged_rows_name_their_new_items(self):
+        rows = rule_map_rows()
+        self.assertIn("`6.4`", rows["6.7"][1])
+        self.assertIn("`2.4`", rows["6.8"][1])
+        self.assertIn("`2.4`", rows["2.4"][1])
+        self.assertIn("`6.4`", rows["6.4"][1])
+
+    def test_the_rule_map_gives_a_scope_case_for_each_merged_pair(self):
+        page = RULE_MAP.read_text()
+        cases = page.split("## Scope cases of the merged pairs", 1)[1]
+        for pair in ("6.7 into 6.4", "6.8 into 2.4", "3.3 into 7", "5.4.3 into 5.1.3"):
+            with self.subTest(pair=pair):
+                part = cases.split(f"### {pair}", 1)[1].split("\n### ", 1)[0]
+                for word in ("Case:", "Old:", "New:"):
+                    self.assertIn(word, part)
+
+    # Invariant 3: each rule maps to a visible part of the output.
+    def test_each_row_of_the_rule_map_names_a_visible_part(self):
+        page = RULE_MAP.read_text()
+        self.assertIn("| 0.11 | Scope | 0.12 place | Change and visible part |", page)
+
+    # Invariant 4: no reference to 6.7 or 6.8 outside the records.
+    def test_the_references_to_6_7_name_6_4(self):
+        tests = (ROOT / "tests/evaluation/evaluation-tests.md").read_text()
+        labels = (ROOT / "tests/evaluation/item-labels.yaml").read_text()
+        self.assertIn("per rule 6.4, split until each action has one kind", tests)
+        self.assertIn("per rule 6.4 the expected answer splits", labels)
+
+    # Invariant 5: the rule budget.
+    def test_the_rule_count_by_the_plan_method_is_69(self):
+        self.assertEqual(rule_count(self.new()), 69)
+        self.assertEqual(rule_count(RULES_0_11.read_text()), 71)
+        self.assertEqual(len(numbered_ids(self.new())), 66)
+
+    # Invariant 6: the self-test line names only places that exist, and no score changes.
+    def test_each_place_that_section_7_names_exists(self):
+        ids = set(numbered_ids(self.new()))
+        heads = set(re.findall(r"(?m)^#{2,3} (\d+(?:\.\d+)?)\b", self.new()))
+        for sec, items in re.findall(
+            r"Section (\d+(?:\.\d+)?)(?: items? ((?:\d+)(?: and \d+)?))?",
+            rules_section(7),
+        ):
+            self.assertIn(sec, heads | ids)
+            for n in re.findall(r"\d+", items):
+                self.assertIn(f"{sec}.{n}", ids)
+        self.assertEqual(
+            load("script-checks.py").selftest_form_of_rules(self.new()), "one-line"
+        )
+
+    def test_each_stored_answer_of_the_form_run_keeps_its_script_score(self):
+        checks = load("script-checks.py")
+        for arm in ("control", "candidate"):
+            folder = ROOT / f"tests/evaluation/results/2026-11-18-rule-cuts-form-{arm}"
+            with (folder / "script-checks.csv").open() as f:
+                stored = list(csv.DictReader(f))
+            for row in stored:
+                scored = checks.score(folder / row["file"])
+                for column, value in row.items():
+                    if column in scored:
+                        self.assertEqual(
+                            str(scored[column]), value, (row["file"], column)
+                        )
+
+    # Invariant 7: the changelog, the version, and the size numbers of the pages.
+    def test_the_changelog_names_the_merges_under_unreleased_at_version_0_11(self):
+        changelog = (ROOT / "CHANGELOG.md").read_text()
+        unreleased = changelog.split("## [Unreleased]", 1)[1].split("\n## [", 1)[0]
+        self.assertRegex(
+            unreleased, r"6\.7 is merged into 6\.4[^\n]*6\.8 is merged into 2\.4"
+        )
+        self.assertIn("docs/reference/rule-map.md", unreleased)
+        self.assertEqual(json.loads((ROOT / "version.json").read_text())["minor"], 11)
+        self.assertIn("\nVersion 0.11, ", self.new())
+
+    def test_the_evaluation_page_gives_the_size_of_the_rules_file(self):
+        page = (ROOT / "docs/explanation/what-the-evaluations-show.md").read_text()
+        size = RULES_PATH.stat().st_size
+        said = number_after(page, r"rules file is now about ([\d,]+) tokens")
+        self.assertAlmostEqual(said, size / 4, delta=size / 4 * 0.03)
+
+    # The measure after this change-request: run R1, prepared and not run.
+    def test_r1_has_the_control_prompt_and_three_arms(self):
+        self.assertEqual(
+            (R1_PLAN / "control-prompt.md").read_text(), "Answer first, concisely.\n"
+        )
+        plan = json.loads((R1_PLAN / "plan.json").read_text())
+        self.assertEqual(plan["control"]["rules"], str(RULES_0_11.relative_to(ROOT)))
+        self.assertEqual(plan["candidate"]["rules"], "sources/model-operating-rules.md")
+        self.assertEqual(
+            plan["short_control"]["rules"],
+            str((R1_PLAN / "control-prompt.md").relative_to(ROOT)),
+        )
+        self.assertFalse(plan["sample"]["judge"])
+        self.assertEqual(plan["sample"]["answers_per_arm"], 126)
+        old = json.loads(FORM_PLAN_18_NOV.read_text())
+        self.assertEqual(plan["sample"]["prompts"], old["sample"]["prompts"])
+        marks = {m["id"]: m for m in plan["marks"]}
+        old_marks = {m["id"]: m for m in old["marks"]}
+        self.assertEqual(marks["checks"], old_marks["checks"])
+        self.assertEqual(marks["cost"], old_marks["cost"])
+
+    def test_r1_arms_have_the_self_test_form_of_their_text(self):
+        of = load("script-checks.py").selftest_form_of_rules
+        self.assertEqual(of(RULES_0_11.read_text()), "0.11")
+        self.assertEqual(of((R1_PLAN / "control-prompt.md").read_text()), "none")
+
+    def test_r1_readme_gives_the_variables_of_each_pipeline_and_the_cost(self):
+        readme = (R1_PLAN / "README.md").read_text()
+        for line in (
+            "RULES_FILE=tests/evaluation/results/2026-12-02-rules-0.12-form-plan/rules-0.11.md",
+            "RULES_FILE=tests/evaluation/results/2026-12-02-rules-0.12-form-plan/control-prompt.md",
+            "PROMPTS=X1,X2,H2,T2,A1,A2,A3",
+            "SAMPLES=3",
+            "NO_JUDGE=true",
+            "378 calls",
+        ):
+            self.assertIn(line, readme)
+
+    def test_score_arms_reads_the_r1_plan(self):
+        module = load("score-arms.py")
+        with tempfile.TemporaryDirectory() as name:
+            root = Path(name)
+            columns = json.loads((R1_PLAN / "plan.json").read_text())["marks"][0][
+                "metric"
+            ]
+            for arm in ("control", "candidate"):
+                folder = root / arm
+                folder.mkdir()
+                head = ["rules_version", *columns]
+                row = [
+                    "0.11",
+                    *("0" if c in ("banned", "dashes") else "True" for c in columns),
+                ]
+                (folder / "script-checks.csv").write_text(
+                    ",".join(head) + "\n" + ",".join(row) + "\n"
+                )
+                (folder / "calls.csv").write_text(
+                    "input_tokens,cost_usd,status\n10,0.5,ok\n"
+                )
+            with contextlib.redirect_stdout(io.StringIO()):
+                code = module.main(
+                    [str(R1_PLAN / "plan.json"), "--control", str(root / "control")]
+                    + [
+                        "--candidate",
+                        str(root / "candidate"),
+                        "--out",
+                        str(root / "r.json"),
+                    ]
+                )
+        self.assertEqual(code, 0)
