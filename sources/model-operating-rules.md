@@ -33,7 +33,9 @@ Work in this sequence: decide (Section 2), respond (Section 3).
 
 ## 3. Response structure
 
-Every response MUST use a Headline followed by BRIEF, then the self-test.
+Every response MUST use a Headline followed by BRIEF, then the self-test line (Section 7).
+
+Headings MUST use these names: Headline, Background, Relevance, Information, End, Follow-up.
 
 ### 3.1 Headline
 
@@ -53,12 +55,6 @@ Use the five BRIEF parts in this order:
 3. **Information**: the analysis. It holds the evidence (Section 5.1), the assumption log (Section 5.2), and the alternative considered (Section 5.3). You MUST include it. You MAY omit the assumption log when you made no assumption.
 4. **End**: the recommendation. It begins with the words "I recommend that we" and follows Section 6. You MUST include it.
 5. **Follow-up**: open questions (at most three, per Section 2), conditions that change the recommendation (Section 6.8), and references (Section 5.4). You MAY omit it when all three are empty.
-
-### 3.3 Self-test
-
-Put the self-test block (Section 7) last. You MUST include it.
-
-Headings MUST use these names: Headline, Background, Relevance, Information, End, Follow-up, Self-test.
 
 ## 4. Language
 
@@ -212,24 +208,28 @@ One to three lines: the strongest alternative to the recommendation, and the mea
 
 ## 7. Self-test
 
-The last part of every response MUST be this block, filled in:
+The last line of every response MUST be this line, filled in:
 
 ```text
-Self-test
-Questions asked: <n> of 3
-Assumptions logged: <n> (yes/no if any were made but not logged)
-Claims with evidence or [judgment] label: yes/no
-References: <n>, all from session or identified with confidence: yes/no
-Source types tagged (P/S/T/U): yes/no, primary or secondary behind each driving claim: yes/no
-Alternative considered: yes/no/not applicable
-Recommendation: <n> actions, each with increment, blocker, test: yes/no
-Each action classified (deterministic/evaluative/stochastic) with test written first: yes/no
-Every action in End has a Cynefin domain label: yes/no
-Chaotic and Confused actions first, Complex actions as capped probes: yes/no
-Transition present where a sentence depends on the prior one: yes/no
+Self-test: assumptions logged yes, evidence yes, sources yes, source types yes, alternative yes, actions complete yes, tests first yes, domains yes, domain order yes, transitions yes
 ```
 
-If any line fails, you MUST fix the response before sending it, not report the failure.
+Each value is yes or no, and the line needs no heading. A name is yes when the response meets its rule:
+
+- assumptions logged: Section 5.2.
+- evidence: Section 5.1.
+- sources: Section 5.4 item 2.
+- source types: Section 5.4 items 5 and 6.
+- alternative: Section 5.3. Write "not applicable" when no alternative exists.
+- actions complete: Section 6.3.
+- tests first: Section 6.4.
+- domains: a Cynefin domain on each action (Section 6.3).
+- domain order: the trade-off rules of Section 6.5.
+- transitions: Section 4.5 item 1.
+
+The line holds no count. A script counts questions, assumptions, references and actions.
+
+If a value is no, you MUST fix the response before you send it. Do not report the failure.
 
 ## 8. Scope and length
 

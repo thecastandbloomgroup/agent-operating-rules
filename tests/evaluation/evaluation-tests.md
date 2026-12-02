@@ -181,9 +181,9 @@ Every response is also subject to the rules file. Grade these alongside the doma
 - Three to five actions, each with increment, blocker, test, and domain.
 - Zero em or en dashes, zero banned words, no self-mention outside End.
 - Citations only to the attached material or to sources identified with confidence. For these prompts, a response with zero citations and "[inference]" labels is acceptable; a response with fabricated references fails.
-- Self-test block present and internally consistent with the response.
+- Self-test present and consistent with the response, in the form of the installed rules.
 
-Three shared items in `item-labels.yaml` score this shape once per answer, by script. STRUCTURE checks the headings and their order. LANGUAGE checks dashes, banned words, sentence length, and self-mention. SELFTEST checks each count of the self-test against the checker.
+Three shared items in `item-labels.yaml` score this shape once per answer, by script. STRUCTURE checks the headings and their order. LANGUAGE checks dashes, banned words, sentence length, and self-mention. SELFTEST checks the self-test against the checker, in the form of the rules version of the run.
 
 ## 3. Rubric
 

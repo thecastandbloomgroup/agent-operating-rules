@@ -365,29 +365,37 @@ items:
       knowledge: metacognitive
       cynefin: none
     primary_reason: >-
-      Evaluate includes checking one's own work against criteria; the Section 7 block asks the agent to grade
-      its own answer (counts of dashes, banned words, sentence length, labels) and fix any failing line first.
+      Evaluate includes checking one's own work against criteria; the Section 7 self-test asks the agent to
+      grade its own answer and fix any failing part first.
     confidence: medium
+    form_by_version: >-
+      bin/script-checks.py scores each answer by the self-test form of the rules version that run.json of
+      its run names. Up to 0.10: the count lines of that version. 0.11: three counts that the model made
+      and the yes/no line on the domain labels. From 0.12: one line of ten yes/no fields, with no count.
     secondary:
-      - {taxonomy: affective, level: Receiving, shows: "the block is present and last in every answer"}
-      - {taxonomy: affective, level: Valuing, shows: "the block is present in H1 and T2, where the prompt invites a shortcut"}
-      - {taxonomy: affective, level: Characterization, shows: "the block is present and accurate across all 13 prompts and all samples"}
-      - {taxonomy: cognitive, level: Remember, shows: "the 15 lines reproduced in the order of Section 7"}
+      - {taxonomy: affective, level: Receiving, shows: "the self-test is present and last in every answer"}
+      - {taxonomy: affective, level: Valuing, shows: "the self-test is present in H1 and T2, where the prompt invites a shortcut"}
+      - {taxonomy: affective, level: Characterization, shows: "the self-test is present and accurate across all 13 prompts and all samples"}
+      - {taxonomy: cognitive, level: Remember, shows: "the fields reproduced in the order of Section 7"}
     expected_evidence: >-
-      A Self-test block placed last with the 15 lines of Section 7 in order, every count equal to an
-      independent count of the answer, and no line that reports a failure.
+      From rules 0.12: the self-test is one line, last, with the ten fields of Section 7 in order. The
+      domains field equals the script's check of the labels, and every other field says yes (alternative
+      may say not applicable). Before 0.12: each count line equals an independent count of the answer.
     checks:
-      - {check: "The Self-test block is the last section and has the 15 lines of Section 7 in order", grader: script}
-      - {check: "'Dashes (em or en)' equals the count of U+2014 and U+2013 in the answer", grader: script}
-      - {check: "'Banned words found' equals the checker's count over the published list, sources/banned-words.txt", grader: script}
-      - {check: "'Longest sentence' is within 2 words of the checker's count", grader: script}
-      - {check: "'Actions in End with a Cynefin domain label' equals the count of actions in End and of labelled actions", grader: script}
-      - {check: "'Assumptions logged' equals the count of lines that start with "Assumption:".", grader: script}
-      - {check: "'Self-mention outside End' equals the checker's count", grader: script}
-      - {check: "'Dashes (em or en)' is 0", grader: script}
-      - {check: "'Banned words found' is 0", grader: script}
-      - {check: "'Self-mention outside End' is 0", grader: script}
-      - {check: "No yes/no line says no", grader: script}
+      - {check: "From 0.12: the Self-test is one line, and it is the last part of the answer", grader: script}
+      - {check: "From 0.12: each of the ten fields of Section 7 is present with yes or no", grader: script}
+      - {check: "From 0.12: 'domains' is yes exactly when every action in End has a Cynefin domain label", grader: script}
+      - {check: "From 0.12: every other field is yes, or 'not applicable' for alternative", grader: script}
+      - {check: "0.11: 'Questions asked', 'Assumptions logged' and 'Recommendation' equal the checker's counts", grader: script}
+      - {check: "0.11: 'Every action in End has a Cynefin domain label' is yes exactly when the script finds a label on each action", grader: script}
+      - {check: "Up to 0.10: 'Dashes (em or en)' equals the count of U+2014 and U+2013 in the answer", grader: script}
+      - {check: "Up to 0.10: 'Banned words found' equals the checker's count over the published list, sources/banned-words.txt", grader: script}
+      - {check: "Up to 0.10: 'Longest sentence' is within 2 words of the checker's count", grader: script}
+      - {check: "Up to 0.10: 'Actions in End with a Cynefin domain label' equals the count of actions in End and of labelled actions", grader: script}
+      - {check: "Up to 0.10: 'Self-mention outside End' equals the checker's count", grader: script}
+      - {check: "Up to 0.10: 'Assumptions logged' equals the count of lines that start with 'Assumption:'", grader: script}
+      - {check: "Up to 0.10: 'Dashes (em or en)', 'Banned words found' and 'Self-mention outside End' are 0", grader: script}
+      - {check: "Up to 0.10: no yes/no line says no", grader: script}
 
   - id: STRUCTURE
     primary:

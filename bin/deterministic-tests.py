@@ -99,6 +99,83 @@ def is_list_sentence(s):
     return s.startswith("Examples:") or s.count(",") >= 5 or s.count("(") >= 3
 
 
+# The seven heading names of Section 3. A heading is a line that is only one of them:
+# with or without Markdown hashes, bold, or a colon. The rules fix the names, not the syntax.
+HEADINGS = (
+    "Headline",
+    "Background",
+    "Relevance",
+    "Information",
+    "End",
+    "Follow-up",
+    "Self-test",
+)
+HEADING = re.compile(
+    r"(?im)^[ \t]*#{0,6}[ \t]*\**[ \t]*("
+    + "|".join(HEADINGS)
+    + r")[ \t]*\**:?\**[ \t]*$"
+)
+# A line of the assumption log (5.2): "Assumption: ..." or "Assumption 2: ...", in a list or bold.
+ASSUMPTION = re.compile(
+    r"(?m)^[ \t]*(?:[-*]|\d+\.)?[ \t]*[*_`]*Assumption(?: \d+)?[*_`]*:"
+)
+
+
+def headings(text):
+    """The heading lines of an answer that are not inside a code block."""
+    fences = [m.start() for m in re.finditer(r"(?m)^[ \t]*```", text)]
+    return [
+        m
+        for m in HEADING.finditer(text)
+        if sum(1 for f in fences if f < m.start()) % 2 == 0
+    ]
+
+
+def end_section(text):
+    """The text under the End heading up to the next heading, or None with no End heading."""
+    marks = headings(text)
+    for i, m in enumerate(marks):
+        if m.group(1).lower() == "end":
+            return text[
+                m.end() : marks[i + 1].start() if i + 1 < len(marks) else len(text)
+            ]
+    return None
+
+
+def actions(end):
+    """The top-level actions of End, each with its text up to the next one. An action
+    starts as a heading ("### 1. Keep summaries as drafts"), as a step at the start of
+    a line ("**Step 1.**", "Step 1:", or "Step 1 (now)"), or as a numbered line. The first form found wins,
+    so the numbered fields of a heading or a step are not actions. Prose with no list
+    can name its steps inline, as in "Step 1: paste the lines"."""
+    forms = (
+        r"(?m)^#{1,6}[ \t]*\d+\.\s",
+        r"(?m)^[ \t]*(?:#{1,6}[ \t]*)?\**Step (\d+)(?:[.:,)*]| \()",
+        r"(?m)^\d+\.\s",
+        r"\bStep (\d+):",
+    )
+    starts = []
+    for form in forms:
+        starts, seen = [], set()
+        for m in re.finditer(form, end):
+            # A step named again, as in "Step 2: check them after Step 1:", is not new.
+            n = m.group(1) if m.groups() else m.start()
+            if n not in seen:
+                seen.add(n)
+                starts.append(m)
+        if starts:
+            break
+    return [
+        end[m.start() : starts[i + 1].start() if i + 1 < len(starts) else len(end)]
+        for i, m in enumerate(starts)
+    ]
+
+
+def is_question(sentence):
+    """A sentence that ends with a question mark. A quoted question, as in 'He asked "Why?"', is not one."""
+    return sentence.rstrip("*_ ").endswith("?")
+
+
 def split_references(text):
     """The body and the References list. The rules name no form for the heading,
     so take the last line that is only the word, as a heading, bold, or with a colon."""
@@ -195,7 +272,19 @@ def test(path, instructions=False, words=None):
     R["cites_unlisted"] = [n for n in order if str(n) not in dict(entries)]
     blank_sep = all(b.strip() == "" for b in re.findall(r"\]\s*\n(.*)\n\[\d+\]", refs))
     R["refs_blank_line_separated"] = blank_sep if entries else None
+
+    # The counts that the self-test no longer asks the model to make (Section 7).
+    # Only a response has an End heading, so actions is None on any other page.
+    R["questions"] = sum(1 for _, s in sents if is_question(s))
+    R["assumptions"] = len(ASSUMPTION.findall(prose_lines(body)))
+    end = end_section(body)
+    R["actions"] = None if end is None else len(actions(end))
     return R
+
+
+def prose_lines(text):
+    """The text with its code blocks removed."""
+    return re.sub(r"(?ms)^[ \t]*```.*?^[ \t]*```", "", text)
 
 
 def failures(R):
@@ -215,6 +304,10 @@ def failures(R):
         "reference with no source-type tag (5.4.5)": not R["refs_untagged"],
         "reference never cited": not R["refs_uncited"],
         "citation with no reference": not R["cites_unlisted"],
+        # A page with no End heading is not a response, so Sections 2 and 6 do not limit it.
+        "more than three questions (2.2)": R["actions"] is None or R["questions"] <= 3,
+        "not three to five actions in End (6.1)": R["actions"] is None
+        or 3 <= R["actions"] <= 5,
     }
     return [name for name, ok in passes.items() if not ok]
 

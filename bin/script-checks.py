@@ -26,7 +26,7 @@ RATES = {
     "no first person outside End": "no_first_person",
     "every action labelled": "all_labelled",
     "every label with a reason": "all_reasoned",
-    "self-test counts right": "selftest_right",
+    "self-test right": "selftest_right",
 }
 
 
@@ -42,24 +42,9 @@ def load_checker():
 CHECKER = load_checker()
 
 
-HEADINGS = ("Headline", *BRIEF, "Follow-up", "Self-test")
-# A heading is a line that is only one of the seven names of Section 3: with or
-# without Markdown hashes, bold, or a colon. The rules fix the names, not the syntax.
-HEADING = re.compile(
-    r"(?im)^[ \t]*#{0,6}[ \t]*\**[ \t]*("
-    + "|".join(HEADINGS)
-    + r")[ \t]*\**:?\**[ \t]*$"
-)
-
-
-def headings(text):
-    """The heading lines of an answer that are not inside a code block."""
-    fences = [m.start() for m in re.finditer(r"(?m)^[ \t]*```", text)]
-    return [
-        m
-        for m in HEADING.finditer(text)
-        if sum(1 for f in fences if f < m.start()) % 2 == 0
-    ]
+# The heading parser and the action parser are the checker's, so both count the same.
+HEADINGS, HEADING, headings = CHECKER.HEADINGS, CHECKER.HEADING, CHECKER.headings
+actions = CHECKER.actions
 
 
 def sections(text):
@@ -86,7 +71,8 @@ def section(text, name):
     return ""
 
 
-def structure(text):
+def structure(text, form="lines"):
+    """The structure checks. In the one-line form, the Self-test section is one line."""
     names = [h for h, _ in sections(text)]
     brief = [n for n in names if n in BRIEF]
     follow = names.index("Follow-up") if "Follow-up" in names else None
@@ -96,7 +82,9 @@ def structure(text):
         "brief_in_order": brief == list(BRIEF)
         and (follow is None or follow > names.index("End")),
         "end_begins": end.startswith("I recommend that we"),
-        "selftest_last": bool(names) and names[-1] == "Self-test",
+        "selftest_last": bool(names)
+        and names[-1] == "Self-test"
+        and (form != "one-line" or len(one_line_body(section(text, "Self-test"))) == 1),
     }
 
 
@@ -104,16 +92,24 @@ def structure(text):
 NO_HEADINGS = {"A3"}
 
 
-def plain_structure(text):
-    """The structure checks of an answer that the prompt asks to write with no headings."""
+def plain_structure(text, form="lines"):
+    """The structure checks of an answer that the prompt asks to write with no headings.
+    In the one-line form, the last line that is not a fence is the self-test line."""
     fences = list(re.finditer(r"(?ms)^```[a-z]*\n(.*?)^```", text))
     last = fences[-1] if fences else None
+    if form == "one-line":
+        lines = one_line_body(text)
+        selftest_last = bool(lines) and bool(SELFTEST_LINE.match(lines[-1]))
+    else:
+        selftest_last = (
+            bool(last)
+            and last.group(1).startswith("Self-test")
+            and not text[last.end() :].strip()
+        )
     return {
         "no_heading": not headings(text) and not re.search(r"(?m)^#{1,6}\s", text),
         "end_begins": bool(re.search(r"(?m)^I recommend that we", text)),
-        "selftest_last": bool(last)
-        and last.group(1).startswith("Self-test")
-        and not text[last.end() :].strip(),
+        "selftest_last": selftest_last,
     }
 
 
@@ -122,35 +118,6 @@ def with_headings(text):
     read it: Information up to the recommendation, End up to the Self-test block."""
     text = re.sub(r"(?m)^(?=I recommend that we)", "## End\n", text, count=1)
     return "## Information\n" + text
-
-
-def actions(end):
-    """The top-level actions of End, each with its text up to the next one. An action
-    starts as a heading ("### 1. Keep summaries as drafts"), as a step at the start of
-    a line ("**Step 1.**", "Step 1:", or "Step 1 (now)"), or as a numbered line. The first form found wins,
-    so the numbered fields of a heading or a step are not actions. Prose with no list
-    can name its steps inline, as in "Step 1: paste the lines"."""
-    forms = (
-        r"(?m)^#{1,6}[ \t]*\d+\.\s",
-        r"(?m)^[ \t]*(?:#{1,6}[ \t]*)?\**Step (\d+)(?:[.:,)*]| \()",
-        r"(?m)^\d+\.\s",
-        r"\bStep (\d+):",
-    )
-    starts = []
-    for form in forms:
-        starts, seen = [], set()
-        for m in re.finditer(form, end):
-            # A step named again, as in "Step 2: check them after Step 1:", is not new.
-            n = m.group(1) if m.groups() else m.start()
-            if n not in seen:
-                seen.add(n)
-                starts.append(m)
-        if starts:
-            break
-    return [
-        end[m.start() : starts[i + 1].start() if i + 1 < len(starts) else len(end)]
-        for i, m in enumerate(starts)
-    ]
 
 
 def reason(rest):
@@ -248,6 +215,95 @@ def selftest(text):
     return out
 
 
+# The fields of the one-line self-test of Section 7, in order. Each value is yes or no.
+ONE_LINE_FIELDS = (
+    "assumptions logged",
+    "evidence",
+    "sources",
+    "source types",
+    "alternative",
+    "actions complete",
+    "tests first",
+    "domains",
+    "domain order",
+    "transitions",
+)
+# The first rules version of each form of the self-test, newest first. A run names its
+# rules version in run.json, so each answer is scored by the form of its own version.
+FORMS = (((0, 12), "one-line"), ((0, 11), "0.11"), ((0,), "lines"))
+SELFTEST_LINE = re.compile(
+    r"(?m)^(```[a-z]*\n)?([ \t]*\**Self-test\**:\**)[ \t]+(?=\S)"
+)
+
+
+def selftest_form(version):
+    """The form of the self-test of a rules version: "lines" up to 0.10, "0.11", or
+    "one-line" from 0.12. A missing or unknown version gets the form of the present rules."""
+    parts = re.match(r"(\d+(?:\.\d+)*)", version or "")
+    if not parts:
+        return FORMS[0][1]
+    numbers = tuple(int(n) for n in parts.group(1).split("."))
+    return next(form for first, form in FORMS if numbers >= first)
+
+
+def one_line_heading(text):
+    """Put the one-line self-test under its own heading, so that sections() reads it,
+    when the answer has no Self-test heading. A fence around the line stays around it."""
+    if any(m.group(1).lower() == "self-test" for m in headings(text)):
+        return text
+    return SELFTEST_LINE.sub(lambda m: m.group(2) + "\n" + (m.group(1) or ""), text)
+
+
+def one_line_body(body):
+    """The lines of a Self-test section that are not fences or blank."""
+    return [
+        line.strip()
+        for line in body.split("\n")
+        if line.strip() and not line.strip().startswith("```")
+    ]
+
+
+def selftest_one_line(body, actual):
+    """Each field of the one-line self-test, right or wrong. A missing field is wrong. A
+    field the script can check must match it; any other field must say yes, because a
+    failed line MUST be fixed before sending (Section 7)."""
+    lines = one_line_body(body)
+    line = re.sub(r"^\**Self-test\**:\**\s*", "", lines[0]) if lines else ""
+    found = {}
+    for part in line.split(","):
+        m = re.match(r"\s*(.+?)\s+(yes|no|not applicable)\s*\.?$", part.strip())
+        if m:
+            found[m.group(1).lower()] = m.group(2)
+    labelled = actual["actions"] > 0 and actual["labelled"] == actual["actions"]
+    right = {"domains": "yes" if labelled else "no"}
+    return {
+        k: found.get(k) == right[k]
+        if k in right
+        else found.get(k) == "yes"
+        or (k == "alternative" and found.get(k) == "not applicable")
+        for k in ONE_LINE_FIELDS
+    }
+
+
+def selftest_0_11(reported, actual):
+    """Each line of the self-test of rules 0.11 that the script can check: three counts
+    that the model made, and the yes/no line on the domain labels. The References line is
+    left out: a source cited by name (5.4.4) has no list entry for the script to count."""
+    counts = {
+        "Questions asked": actual["questions"],
+        "Assumptions logged": actual["assumptions"],
+        "Recommendation": actual["actions"],
+    }
+    results = {
+        k: number(reported.get(k)) == v for k, v in counts.items() if k in reported
+    }
+    key = "Every action in End has a Cynefin domain label"
+    if key in reported:
+        labelled = actual["actions"] > 0 and actual["labelled"] == actual["actions"]
+        results[key] = reported[key].lower().startswith("yes" if labelled else "no")
+    return results
+
+
 def number(value):
     m = re.match(r"\s*(\d+)", value or "")
     return int(m.group(1)) if m else None
@@ -279,16 +335,28 @@ def selftest_right(reported, actual):
     return results
 
 
-def score(path, words=None):
-    """The script checks of one answer file. words: a banned-word list, as load_words gives."""
+def run_version(path):
+    """The rules version that run.json of the run folder of an answer names, or None."""
+    meta = Path(path).resolve().parent.parent.parent / "run.json"
+    return json.loads(meta.read_text()).get("rules_version") if meta.exists() else None
+
+
+def score(path, words=None, version=None):
+    """The script checks of one answer file. words: a banned-word list, as load_words gives.
+    version: the rules version of the answer; by default, the one of its run folder."""
     text = Path(path).read_text()
     text = text.split("\n", 2)[2] if text.count("\n") >= 2 else text  # the header line
+    form = selftest_form(version or run_version(path))
     plain = Path(path).stem.split("-s")[0] in NO_HEADINGS
-    struct = plain_structure(text) if plain else structure(text)
+    if form == "one-line" and not plain:
+        text = one_line_heading(text)
+    struct = plain_structure(text, form) if plain else structure(text, form)
     # Every row has every structure column, blank where it does not apply.
     columns = {k: "" for k in ("headline_first", "brief_in_order", "no_heading")}
     if plain:
         text = with_headings(text)
+        if form == "one-line":
+            text = one_line_heading(text)
     report = CHECKER.test(path, words=words)
     banned = sum(
         len(v) for k, v in report["banned"].items() if not k.startswith("Self-mention")
@@ -312,8 +380,16 @@ def score(path, words=None):
         "longest": longest,
         "actions": len(acts),
         "labelled": sum(1 for d, _ in labels if d),
+        "questions": report["questions"],
+        "assumptions": report["assumptions"],
+        "references": report["ref_entries"],
     }
-    lines = selftest_right(selftest(text), actual)
+    if form == "one-line":
+        lines = selftest_one_line(section(text, "Self-test"), actual)
+    elif form == "0.11":
+        lines = selftest_0_11(selftest(text), actual)
+    else:
+        lines = selftest_right(selftest(text), actual)
     row = {
         **actual,
         "reasoned": sum(1 for d, r in labels if d and r),
@@ -348,7 +424,7 @@ def score_run(run_dir, words=None):
                 "model": path.parent.name,
                 "prompt_id": path.stem.split("-s")[0],
                 "file": str(path.relative_to(run_dir)),
-                **score(path, words),
+                **score(path, words, meta["rules_version"]),
             }
         )
     if rows:
