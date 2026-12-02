@@ -55,7 +55,7 @@ The key is in `pass` as `perplexity-token`, or in Doppler.
 
 With Doppler, start each command with `doppler run --only-secrets PERPLEXITY_TOKEN --` in place of the `PERPLEXITY_TOKEN=` part.
 
-Use `PROVIDER=anthropic` to run one provider, and `PROMPTS=C1,K1` to send fewer prompts. Use `SAMPLES=1` to send each prompt one time, and `ALL_PAIRS=true` to add the pairs that are not main. `RUN=<name>` names the run folder. Without it, the folder name is the UTC time. Run the same command again with the same `RUN` to ask only for the failed and absent calls.
+Use `PROVIDER=anthropic` to run one provider, and `PROMPTS=C1,K1` to send fewer prompts. Use `SAMPLES=1` to send each prompt one time, and `ALL_PAIRS=true` to add the pairs that are not main. Use `NO_JUDGE=true` to call the executors only, for a form-only run that `bin/script-checks.py` scores. `RUN=<name>` names the run folder. Without it, the folder name is the UTC time. Run the same command again with the same `RUN` to ask only for the failed and absent calls.
 
 To merge a run again, for example after you remove a JSONL file:
 

@@ -127,7 +127,7 @@ tasks:
   # eval:merge writes the final view of the run from all of them. CI runs
   # eval:provider in one job per provider, and eval:merge in one job after.
   eval:
-    desc: Run the evaluation prompts through the Perplexity Agent API, each provider in parallel, then merge the results. An executor answers each prompt, and two judges score each answer. PROVIDER picks one provider of tests/evaluation/pairs.json, SAMPLES sets the runs of each prompt (default 3), PROMPTS picks prompts such as C1,K1, ALL_PAIRS=true adds the pairs that are not main, RUN names the run folder, RULES_FILE installs another rules file such as the 0.10 control, and FRESH=true asks again for each call of a run that has results. It reads PERPLEXITY_TOKEN
+    desc: Run the evaluation prompts through the Perplexity Agent API, each provider in parallel, then merge the results. An executor answers each prompt, and two judges score each answer. PROVIDER picks one provider of tests/evaluation/pairs.json, SAMPLES sets the runs of each prompt (default 3), PROMPTS picks prompts such as C1,K1, ALL_PAIRS=true adds the pairs that are not main, RUN names the run folder, RULES_FILE installs another rules file such as the 0.10 control, FRESH=true asks again for each call of a run that has results, and NO_JUDGE=true calls the executors only. It reads PERPLEXITY_TOKEN
     vars:
       NOW:
         sh: date -u +%Y-%m-%dT%H%M%SZ
@@ -148,6 +148,7 @@ tasks:
           ALL_PAIRS: '{{.ALL_PAIRS}}'
           RULES_FILE: '{{.RULES_FILE}}'
           FRESH: '{{.FRESH}}'
+          NO_JUDGE: '{{.NO_JUDGE}}'
     cmds:
       - task: eval:merge
         vars: {RUN: '{{.RUN}}'}
@@ -165,6 +166,7 @@ tasks:
         --samples {{.SAMPLES | default 3}}
         {{if .RULES_FILE}}--rules {{.RULES_FILE}}{{end}}
         {{if eq (.FRESH | default "false") "true"}}--fresh{{end}}
+        {{if eq (.NO_JUDGE | default "false") "true"}}--no-judge{{end}}
     requires:
       vars: [PERPLEXITY_TOKEN, PROVIDER, RUN]
     cmds:

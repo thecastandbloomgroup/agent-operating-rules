@@ -29,6 +29,8 @@ Each commit subject is a [Conventional Commit 1.0.0](https://www.conventionalcom
 
 - `bin/score-arms.py` has the mark `judged-pass`. It compares the share of judgments that pass in `scores.csv` of two runs, with a 95% interval. The plan of the 0.10 control uses it.
 
+- `NO_JUDGE=true` of `task eval`, `task eval:provider` and the evaluate job of CI calls the executors only, as `bin/run-evaluation.py --no-judge` does. So a pipeline can run a form-only arm with no judge call. With no `NO_JUDGE`, a run sends the same calls as before.
+
 - `bin/run-evaluation.py --fresh`, and `FRESH=true` of the tasks and the evaluate job, ask again for each call of a run that has results.
 
 ### Changed
