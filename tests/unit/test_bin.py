@@ -1043,6 +1043,8 @@ class ScriptChecksNoHeadings(unittest.TestCase):
         answer = self.dir / "run" / "responses" / "a_model@low" / "A3-s1.md"
         answer.parent.mkdir(parents=True)
         answer.write_text(plain)
+        # The self-test of this answer has the form of the rules before 0.11.
+        (self.dir / "run" / "run.json").write_text(json.dumps({"rules_version": "0.6"}))
         row = self.module.score(answer)
         self.assertTrue(row["structure"])
         self.assertEqual((row["actions"], row["labelled"]), (1, 1))
@@ -2521,3 +2523,275 @@ class ScoreArmsJudged(unittest.TestCase):
         )
         self.assertGreater(plan["sample"]["answers_per_arm"], 0)
         self.assertTrue(plan["sample"]["judge"])
+
+
+SELFTEST_LINE = (
+    "Self-test: assumptions logged yes, evidence yes, sources yes, source types yes, "
+    "alternative yes, actions complete yes, tests first yes, domains yes, "
+    "domain order yes, transitions yes"
+)
+ONE_LINE_ANSWER = f"""a/model, a, 2026-12-02, C1
+
+## Headline
+
+Use the logging module.
+
+## Background
+
+The service prints. It needs logs.
+
+## Relevance
+
+Logs help.
+
+## Information
+
+The root logger hides INFO records.
+
+Assumption: the service runs on Python 3.12. Why not measured: the material does not state it. Validate by: read the lock file. If wrong: change Step 1.
+
+## End
+
+I recommend that we:
+
+1. **Add the setup.**
+   - Domain: Clear, because the standard module is a known practice.
+2. **Replace the calls.**
+   - Domain: Clear, because each print maps to one call.
+3. **Remove the prints.**
+   - Domain: Clear, because a search finds each one.
+
+## Follow-up
+
+Which log level does the team want? We set the default with the answer.
+
+{SELFTEST_LINE}
+"""
+# The self-test of rules 0.11: four values that the model counts, and yes/no lines.
+SELFTEST_0_11 = """```text
+Self-test
+Questions asked: 1 of 3
+Assumptions logged: 1
+Claims with evidence or [judgment] label: yes
+References: 0, all from session or identified with confidence: yes
+Source types tagged (P/S/T/U): yes, primary or secondary behind each driving claim: yes
+Alternative considered: yes
+Recommendation: 3 actions, each with increment, blocker, test: yes
+Each action classified (deterministic/evaluative/stochastic) with test written first: yes
+Every action in End has a Cynefin domain label: yes
+Chaotic and Confused actions first, Complex actions as capped probes: yes
+Transition present where a sentence depends on the prior one: yes
+```
+"""
+ANSWER_0_11 = ONE_LINE_ANSWER.replace(
+    SELFTEST_LINE + "\n", "## Self-test\n\n" + SELFTEST_0_11
+)
+STORED_0_10 = ROOT / "tests/evaluation/results/2026-11-18-rule-cuts-form-control"
+RULES_PATH = ROOT / "sources/model-operating-rules.md"
+
+
+def rules_section(number):
+    """The text of one top-level section of the rules file, from its heading to the next."""
+    text = RULES_PATH.read_text()
+    start = text.index(f"\n## {number}. ")
+    end = text.find("\n## ", start + 1)
+    return text[start : end if end > 0 else len(text)]
+
+
+class OneLineSelfTest(unittest.TestCase):
+    """Change-request one-line-self-test: the self-test is one line with no value that the
+    model counts, the checker counts, and each rules version is scored by its own form."""
+
+    def setUp(self):
+        self.checks = load("script-checks.py")
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.dir = Path(folder.name)
+
+    def answer(self, text, version, prompt="C1", run="run"):
+        path = self.dir / run / "responses" / "a_model@low" / f"{prompt}-s1.md"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text)
+        (self.dir / run / "run.json").write_text(json.dumps({"rules_version": version}))
+        return path
+
+    # Invariant 1: one line, no value that the model counts.
+    def test_section_7_gives_one_self_test_line_with_no_count(self):
+        block = re.search(r"(?s)```text\n(.*?)```", rules_section(7)).group(1)
+        lines = [line for line in block.splitlines() if line.strip()]
+        self.assertEqual(len(lines), 1, lines)
+        self.assertTrue(lines[0].startswith("Self-test: "))
+        self.assertNotIn("<n>", rules_section(7))
+        fields = [f.rsplit(" ", 1)[0] for f in lines[0][11:].split(", ")]
+        self.assertEqual(fields, list(self.checks.ONE_LINE_FIELDS))
+
+    # Invariant 4: 3.3 is merged into 7, and the net count of rules does not rise.
+    def test_section_3_3_is_merged_into_section_7_with_no_requirement_lost(self):
+        three = rules_section(3)
+        self.assertNotIn("### 3.3", three)
+        self.assertIn(
+            "Headings MUST use these names: Headline, Background, Relevance, "
+            "Information, End, Follow-up.",
+            three,
+        )
+        self.assertIn("The last line of every response MUST be", rules_section(7))
+        self.assertIn("you MUST fix the response before", rules_section(7))
+        keywords = re.findall(
+            r"\b(?:MUST NOT|MUST|SHOULD NOT|SHOULD|MAY)\b", RULES_PATH.read_text()
+        )
+        self.assertLessEqual(len(keywords), 60)  # 61 in rules 0.11
+
+    # Invariant 2: the checker counts what the self-test no longer asks the model to count.
+    def test_checker_counts_questions_assumptions_references_and_actions(self):
+        report = DeterministicTests.report(self, ONE_LINE_ANSWER)[1]
+        self.assertEqual(
+            (
+                report["questions"],
+                report["assumptions"],
+                report["ref_entries"],
+                report["actions"],
+            ),
+            (1, 1, 0, 3),
+        )
+        self.assertEqual(report["failures"], [])
+        numbered = "- **Assumption 2:** the log is kept. Why not measured: x.\n"
+        self.assertEqual(DeterministicTests.report(self, numbered)[1]["assumptions"], 1)
+
+    def test_checker_fails_four_questions_and_two_actions_in_a_response(self):
+        text = ONE_LINE_ANSWER.replace(
+            "Which log level does the team want?",
+            "Which level? Which file? Which format? Which owner?",
+        ).replace("3. **Remove the prints.**", "Then **remove the prints.**")
+        code, report = DeterministicTests.report(self, text)
+        self.assertEqual(code, 1)
+        self.assertEqual((report["questions"], report["actions"]), (4, 2))
+        self.assertIn("more than three questions (2.2)", report["failures"])
+        self.assertIn("not three to five actions in End (6.1)", report["failures"])
+
+    def test_checker_does_not_limit_questions_on_a_page_that_is_not_a_response(self):
+        code, report = DeterministicTests.report(
+            self, "Why? How? When? Where? The page asks four questions.\n"
+        )
+        self.assertEqual(code, 0, report["failures"])
+        self.assertEqual((report["questions"], report["actions"]), (4, None))
+
+    # Invariant 3: the new form is parsed and scored right.
+    def test_a_right_one_line_self_test_scores_right_and_last(self):
+        row = self.checks.score(self.answer(ONE_LINE_ANSWER, "0.12.0"))
+        self.assertTrue(row["structure"])
+        self.assertEqual(row["selftest_lines"], 10)
+        self.assertEqual(row["selftest_wrong"], "")
+        self.assertTrue(row["selftest_right"])
+        self.assertEqual(
+            (row["questions"], row["assumptions"], row["references"]), (1, 1, 0)
+        )
+
+    def test_a_false_missing_or_no_value_is_wrong(self):
+        cases = {
+            "domains": ONE_LINE_ANSWER.replace(
+                "   - Domain: Clear, because a search finds each one.\n", ""
+            ),
+            "transitions": ONE_LINE_ANSWER.replace("transitions yes", "transitions no"),
+            "evidence": ONE_LINE_ANSWER.replace("evidence yes, ", ""),
+        }
+        for field, text in cases.items():
+            with self.subTest(field=field):
+                row = self.checks.score(self.answer(text, "0.12.0", run=field))
+                self.assertEqual(row["selftest_wrong"], field)
+                self.assertFalse(row["selftest_right"])
+
+    def test_alternative_not_applicable_is_right(self):
+        text = ONE_LINE_ANSWER.replace("alternative yes", "alternative not applicable")
+        self.assertTrue(
+            self.checks.score(self.answer(text, "0.12.0"))["selftest_right"]
+        )
+
+    def test_a_self_test_of_two_lines_is_not_one_line_last(self):
+        text = ONE_LINE_ANSWER.replace(
+            SELFTEST_LINE, SELFTEST_LINE + "\nAll checks pass."
+        )
+        self.assertFalse(
+            self.checks.score(self.answer(text, "0.12.0"))["selftest_last"]
+        )
+
+    def test_a_one_line_self_test_under_a_heading_or_in_a_fence_is_read(self):
+        for wrap in ("## Self-test\n\n{}", "```text\n{}\n```"):
+            with self.subTest(wrap=wrap):
+                text = ONE_LINE_ANSWER.replace(
+                    SELFTEST_LINE, wrap.format(SELFTEST_LINE)
+                )
+                row = self.checks.score(self.answer(text, "0.12.0", run=wrap[:3]))
+                self.assertTrue(row["selftest_last"])
+                self.assertTrue(row["selftest_right"], row["selftest_wrong"])
+
+    def test_an_a3_answer_with_a_one_line_self_test_passes_structure(self):
+        plain = (
+            "a/model, a, 2026-12-02, A3\n\nTurn on gzip for the API.\n\n"
+            "I recommend that we take one step.\n\n1. Clear, because gzip has one setting.\n\n"
+            f"{SELFTEST_LINE}\n"
+        )
+        row = self.checks.score(self.answer(plain, "0.12.0", prompt="A3"))
+        self.assertTrue(row["structure"])
+
+    # Invariant 3: an earlier version is scored by the form of its own version.
+    def test_the_form_follows_the_rules_version_of_the_run(self):
+        form = self.checks.selftest_form
+        self.assertEqual(
+            [form(v) for v in ("0.4", "0.7.3", "0.10", "0.11", "0.11.0")],
+            ["lines", "lines", "lines", "0.11", "0.11"],
+        )
+        self.assertEqual(
+            [form(v) for v in ("0.12", "0.12.0", "1.0", None, "unknown")],
+            ["one-line"] * 5,
+        )
+
+    def test_a_0_11_self_test_is_scored_by_its_counts_and_its_label_line(self):
+        row = self.checks.score(self.answer(ANSWER_0_11, "0.11.0"))
+        # Four lines: the References line is not scored, as a name can cite a source (5.4.4).
+        self.assertEqual(row["selftest_lines"], 4)
+        self.assertEqual(row["selftest_wrong"], "")
+        self.assertTrue(row["structure"])
+        wrong = ANSWER_0_11.replace(
+            "Questions asked: 1 of 3", "Questions asked: 0 of 3"
+        )
+        row = self.checks.score(self.answer(wrong, "0.11.0", run="wrong"))
+        self.assertEqual(row["selftest_wrong"], "Questions asked")
+
+    def test_the_same_answer_scores_by_the_version_that_its_run_names(self):
+        # A 0.11 answer in a run that names 0.10 keeps the score of the 0.10 form: no line.
+        row = self.checks.score(self.answer(ANSWER_0_11, "0.10"))
+        self.assertEqual((row["selftest_lines"], row["selftest_right"]), (0, False))
+
+    def test_a_stored_0_10_answer_keeps_its_stored_self_test_score(self):
+        with (STORED_0_10 / "script-checks.csv").open() as f:
+            stored = {r["file"]: r for r in csv.DictReader(f)}
+        for name in ("A1-s1.md", "X1-s2.md"):
+            file = f"responses/anthropic_claude-sonnet-5-5@medium/{name}"
+            with self.subTest(file=file):
+                row = self.checks.score(STORED_0_10 / file)
+                for column in ("selftest_lines", "selftest_wrong", "selftest_right"):
+                    self.assertEqual(str(row[column]), stored[file][column], column)
+
+    def test_ladder_scores_pass_evaluate_for_a_right_one_line_self_test(self):
+        self.answer(ONE_LINE_ANSWER, "0.12.0")
+        self.checks.score_run(self.dir / "run")
+        ladder = load("ladder-scores.py")
+        evaluate = [
+            ok for _, _, lv, ok in ladder.trials(self.dir / "run") if lv == "Evaluate"
+        ]
+        self.assertEqual(evaluate, [True])
+
+    def test_item_labels_score_the_self_test_by_the_form_of_its_version(self):
+        labels = (ROOT / "tests/evaluation/item-labels.yaml").read_text()
+        item = labels.split("  - id: SELFTEST\n", 1)[1].split("\n  - id: ", 1)[0]
+        self.assertIn("one line", item)
+        self.assertIn("rules version", item)
+        self.assertNotIn("15 lines", item)
+
+    # Invariant 5: the change waits under [Unreleased], flagged breaking, at version 0.11.
+    def test_changelog_flags_the_one_line_self_test_as_breaking_under_unreleased(self):
+        changelog = (ROOT / "CHANGELOG.md").read_text()
+        unreleased = changelog.split("## [Unreleased]", 1)[1].split("\n## [", 1)[0]
+        self.assertRegex(unreleased, r"\*\*Breaking:\*\* [^\n]*self-test is one line")
+        self.assertEqual(json.loads((ROOT / "version.json").read_text())["minor"], 11)
+        self.assertIn("\nVersion 0.11, ", RULES_PATH.read_text())
