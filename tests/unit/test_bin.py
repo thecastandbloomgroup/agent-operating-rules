@@ -478,6 +478,114 @@ class RunEvaluationUnit(unittest.TestCase):
         self.assertEqual(set(rows[0]), set(EVAL.HEADER))
 
 
+class RunEvaluationJudgeTries(unittest.TestCase):
+    """A judgment that fails its check is asked for again. A fake provider, no network."""
+
+    def setUp(self):
+        self.cfg = json.loads((BIN.parent / "tests/evaluation/pairs.json").read_text())
+        self.pair = self.cfg["providers"]["anthropic"]["pairs"][0]
+        self.prompt = EVAL.parse_prompts(
+            (BIN.parent / "tests/evaluation/evaluation-tests.md").read_text()
+        )[1]
+        self.good = {
+            "scores": {c: {"score": 2, "evidence": "ok"} for c in EVAL.CRITERIA},
+            "main_defect": "none",
+        }
+        self.bad = json.loads(json.dumps(self.good))
+        self.bad["scores"]["R3"]["score"] = 3
+        self.sleeps = []
+        original = EVAL.call, EVAL.time.sleep
+        EVAL.time.sleep = self.sleeps.append
+        self.addCleanup(setattr, EVAL, "call", original[0])
+        self.addCleanup(setattr, EVAL.time, "sleep", original[1])
+
+    def unit(self, judge_replies, executor_error=None):
+        """Run one unit. judge_replies gives the reply of each judge request, in order."""
+        usage = {"input_tokens": 10, "output_tokens": 5, "cost": {"total_cost": 0.01}}
+        replies = list(judge_replies)
+        self.requests = {"executor": 0, "judge": 0}
+
+        def fake(cfg, key, model, role, instructions, text, schema=None):
+            self.requests[role] += 1
+            if role == "executor":
+                if executor_error:
+                    raise EVAL.CallError(executor_error, dict(usage))
+                return "# Headline\n", dict(usage), 0.1
+            reply = replies.pop(0) if replies else self.bad
+            return json.dumps(reply), dict(usage), 0.1
+
+        EVAL.call = fake
+        with tempfile.TemporaryDirectory() as folder:
+            ctx = {
+                "date": "2026-10-26",
+                "version": "3.2.0",
+                "rules": "",
+                "schema": EVAL.judge_schema(),
+                "judge_instructions": "",
+            }
+            return EVAL.run_unit(
+                self.cfg, "key", Path(folder), ctx, "anthropic", self.pair, self.prompt, 1
+            )
+
+    def test_a_bad_judgment_then_a_good_one_gives_one_row_and_no_failed_call(self):
+        # The first judge gives one bad judgment and then a good one. The second
+        # judge gives a good one at once.
+        calls, rows, errors = self.unit([self.bad, self.good, self.good])
+        self.assertEqual(errors, [])
+        self.assertEqual(len(rows), 2)
+        judges = [c for c in calls if c["role"] == "judge"]
+        self.assertEqual([c["status"] for c in judges], ["ok", "ok"])
+        self.assertEqual([c["tries"] for c in judges], [2, 1])
+        self.assertEqual(len(self.sleeps), 1)
+
+    def test_a_missing_criterion_is_asked_for_again(self):
+        missing = json.loads(json.dumps(self.good))
+        del missing["scores"]["R5"]
+        _, rows, errors = self.unit([missing, self.good, self.good])
+        self.assertEqual((len(rows), errors), (2, []))
+
+    def test_only_bad_judgments_give_one_failed_call_after_the_tries(self):
+        calls, rows, errors = self.unit([self.bad] * EVAL.ATTEMPTS + [self.good])
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(len(errors), 1)
+        self.assertIn("score of R3 is 3, not 0, 1, 2, or null", errors[0])
+        failed = [c for c in calls if c["status"] == "failed"]
+        self.assertEqual(len(failed), 1)
+        self.assertEqual(failed[0]["tries"], EVAL.ATTEMPTS)
+        self.assertEqual(self.requests["judge"], EVAL.ATTEMPTS + 1)
+        self.assertEqual(len(self.sleeps), EVAL.ATTEMPTS - 1)
+
+    def test_an_executor_fault_is_not_asked_for_again(self):
+        calls, rows, errors = self.unit([], executor_error="failed: bad input")
+        self.assertEqual(self.requests, {"executor": 1, "judge": 0})
+        self.assertEqual((rows, len(errors), len(calls)), ([], 1, 1))
+        self.assertEqual(self.sleeps, [])
+
+    def test_the_cost_counts_each_try(self):
+        calls, _, _ = self.unit([self.bad, self.bad, self.good, self.good])
+        first = [c for c in calls if c["role"] == "judge"][0]
+        self.assertEqual(first["tries"], 3)
+        self.assertEqual(first["input_tokens"], 30)
+        self.assertEqual(first["output_tokens"], 15)
+        self.assertAlmostEqual(first["cost_usd"], 0.03)
+
+    def test_a_failed_call_counts_the_cost_of_each_try(self):
+        calls, _, _ = self.unit([self.bad] * EVAL.ATTEMPTS + [self.good])
+        failed = [c for c in calls if c["status"] == "failed"][0]
+        self.assertEqual(failed["input_tokens"], 10 * EVAL.ATTEMPTS)
+        self.assertAlmostEqual(failed["cost_usd"], 0.01 * EVAL.ATTEMPTS)
+
+    def test_the_tries_field_breaks_no_reader_of_calls_csv(self):
+        self.assertIn("tries", EVAL.CALL_FIELDS)
+        calls, _, _ = self.unit([self.bad, self.good, self.good])
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "calls.csv"
+            EVAL.write_csv(path, calls, EVAL.CALL_FIELDS)
+            text = path.read_text()
+            self.assertEqual(text.splitlines()[0].split(",")[-1], "tries")
+            self.assertEqual(len(text.splitlines()), 4)
+
+
 class RunEvaluationMerge(unittest.TestCase):
     """The JSONL of each provider, merged into the final view of a run."""
 
