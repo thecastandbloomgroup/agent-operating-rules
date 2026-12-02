@@ -60,6 +60,13 @@ if [ -z "$TARGET" ]; then
   fi
 fi
 
+# The notice of the supported platform. Every target of this script is a
+# harness or an app, and none is the Perplexity Agent API, so each one gets it.
+notice() {
+  echo "Platform notice: these rules are supported only in the Perplexity Agent API for now."
+  echo "Chat apps, other provider APIs and agent harnesses are untested and unsupported."
+}
+
 # A copy install writes the full rules text to one file, and never clobbers.
 copy_install() {
   out="$1"
@@ -76,6 +83,10 @@ copy_install() {
   { [ -n "$prefix" ] && printf '%s\n' "$prefix"; cat "$RULES"; } > "$out"
   echo "installed rules $VERSION (copy): $out"
 }
+
+case "$TARGET" in
+  claude-code|codex|opencode|gemini|copilot|cursor) notice ;;
+esac
 
 case "$TARGET" in
   claude-code)

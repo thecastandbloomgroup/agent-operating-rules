@@ -1,12 +1,12 @@
 # How to install the rules
 
-This page says how to install `sources/model-operating-rules.md` as the system prompt of each provider. The rules file has no dependency, so the install is a paste or one pointer file. The [cost page](../explanation/cost.md) gives the price: about 4,000 tokens of input on every request.
+This page says how to install `sources/model-operating-rules.md` as the system prompt of a model. The rules are supported only in the Perplexity Agent API for now. Chat apps, other provider APIs and agent harnesses are untested and unsupported. So every target below except that API is an install at your own risk. The rules file has no dependency, so the install is a paste or one pointer file. The [cost page](../explanation/cost.md) gives the price: about 4,000 tokens of input on every request.
 
 ## The two install forms
 
 1. **A pointer.** The harness reads a file that imports the rules file. Only Claude Code supports this today. The pointer follows every change to the rules file at once.
 
-2. **A copy.** Paste the full text of the rules file where the provider reads instructions. A copy goes stale when the rules change, so check it on each release:
+2. **A copy.** Paste the full text of the rules file where the product reads instructions. A copy goes stale when the rules change, so check it on each release:
 
    ```sh
    diff sources/model-operating-rules.md <your copy>
@@ -26,13 +26,16 @@ From outside a clone, pipe it from curl and name the repository. The clone uses 
 curl -fsSL <raw url of install.sh> | sh -s -- --repo <repository url> --target codex
 ```
 
-The script detects Claude Code from its environment, and every other target needs `--target`. It never overwrites a file that has other content. An agent that reads this repository SHOULD run the installer for its own harness.
+The script detects Claude Code from its environment, and every other target needs `--target`. It never overwrites a file that has other content. The script prints the platform notice for each target, because none of them is the Perplexity Agent API.
 
-## Per provider
+## Per target
+
+Only the first row is supported. Each other row is untested.
 
 | Target                       | Where the rules go                                                                    | Form    |
 | ---------------------------- | ------------------------------------------------------------------------------------- | ------- |
-| Any provider's API           | The `instructions` or `system` field of each request, as `bin/run-evaluation.py` does | Copy    |
+| Perplexity Agent API         | The `instructions` field of each request, as `bin/run-evaluation.py` does             | Copy    |
+| Another provider's API       | The `instructions` or `system` field of each request                                  | Copy    |
 | Claude Code                  | `CLAUDE.md` in the repository root, with the line `@sources/model-operating-rules.md` | Pointer |
 | Claude Code, every project   | `~/.claude/CLAUDE.md`, with an absolute import path                                   | Pointer |
 | Claude, a Project in the app | The project instructions field                                                        | Copy    |

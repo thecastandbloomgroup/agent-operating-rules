@@ -1,10 +1,12 @@
 # README: Operating Rules for LLMs
 
-This file is for human readers. It explains `model-operating-rules.md`, the system prompt installed on every model. Agents receive only the rules file. Nothing here is a rule.
+This file is for human readers. It explains `model-operating-rules.md`, the system prompt that you install in a model. Agents receive only the rules file. Nothing here is a rule.
+
+> **Platform notice.** These rules are supported only in the Perplexity Agent API for now. Chat apps, other provider APIs and agent harnesses are untested and unsupported.
 
 ## What the rules file is
 
-A shared system prompt. The author installs it on every LLM they use, from any provider. It sets how a model reasons, when it asks a question, how it structures a response, what language it uses, what evidence it must show, and how it forms a recommendation.
+A shared system prompt. The author tests it in the Perplexity Agent API only. It sets how a model reasons, when it asks a question, how it structures a response, what language it uses, what evidence it must show, and how it forms a recommendation.
 
 ## Why one file for all models
 
@@ -12,7 +14,7 @@ The same request gets the same shape of answer from every model, so a reader can
 
 ## Use the rules
 
-1. Install the rules with `sh install.sh --target <name>`, or paste `sources/model-operating-rules.md` into the system prompt of your model. The [install page](docs/how-to/install-the-rules.md) lists each target, and the [tutorial](docs/tutorials/check-a-response.md) shows each step. An agent that reads this repository SHOULD run the installer for its own harness.
+1. Install the rules with `sh install.sh --target <name>`, or paste `sources/model-operating-rules.md` into the system prompt of your model. The [install page](docs/how-to/install-the-rules.md) lists each target, and the [tutorial](docs/tutorials/check-a-response.md) shows each step. The installer prints the platform notice for each target, because none of them is the Perplexity Agent API.
 2. Test a response with `python3 bin/deterministic-tests.py --check FILE`. Add `--instructions` to apply the 20-word sentence limit instead of the 25-word limit.
 3. Run every check of CI on your machine with `task ci`. The [how-to guide](docs/how-to/run-the-checks.md) explains each stage.
 
