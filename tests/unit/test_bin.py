@@ -2747,7 +2747,7 @@ class OneLineSelfTest(unittest.TestCase):
 
     def test_a_0_11_self_test_is_scored_by_its_counts_and_its_label_line(self):
         row = self.checks.score(self.answer(ANSWER_0_11, "0.11.0"))
-        # Four lines: the References line is not scored, as a name can cite a source (5.4.4).
+        # Four lines: the References line is not scored, as a name can cite a source (5.4.3).
         self.assertEqual(row["selftest_lines"], 4)
         self.assertEqual(row["selftest_wrong"], "")
         self.assertTrue(row["structure"])
@@ -2793,5 +2793,165 @@ class OneLineSelfTest(unittest.TestCase):
         changelog = (ROOT / "CHANGELOG.md").read_text()
         unreleased = changelog.split("## [Unreleased]", 1)[1].split("\n## [", 1)[0]
         self.assertRegex(unreleased, r"\*\*Breaking:\*\* [^\n]*self-test is one line")
+        self.assertEqual(json.loads((ROOT / "version.json").read_text())["minor"], 11)
+        self.assertIn("\nVersion 0.11, ", RULES_PATH.read_text())
+
+
+def words_text(n, prefix="word"):
+    """A sentence of n plain words."""
+    return " ".join(f"{prefix}{'x' * (i % 5)}" for i in range(n))
+
+
+class VerbatimExemption(unittest.TestCase):
+    """Change-request verbatim: the rules exempt code, commands, paths, API names, error
+    messages, numbers and units from rewording and from the sentence limits of Section 4.1,
+    as one new item. Item 5.4.3 is merged into 5.1.3, so the net count of rules does not rise."""
+
+    def report(self, text):
+        return DeterministicTests.report(self, text)
+
+    # Invariant 1: one new item in 4.1.
+    def test_section_4_1_has_one_verbatim_item(self):
+        section_41 = rules_section(4).split("### 4.1 ", 1)[1].split("\n### ", 1)[0]
+        items = re.findall(r"(?m)^(\d+)\. (.+)$", section_41)
+        self.assertEqual(len(items), 8)
+        number, text = items[7]
+        self.assertEqual(number, "8")
+        for kind in (
+            "code",
+            "commands",
+            "paths",
+            "API names",
+            "error messages",
+            "numbers",
+            "units",
+        ):
+            self.assertIn(kind, text)
+        self.assertIn("item 1", text)
+
+    # Invariant 2: the net count of rules does not rise.
+    def test_the_count_of_numbered_items_does_not_rise(self):
+        section, count = None, 0
+        for line in RULES_PATH.read_text().splitlines():
+            if re.match(r"#{2,3} \d", line):
+                section = line
+            if section and re.match(r"\d+\. ", line):
+                count += 1
+        self.assertEqual(count, 67)  # 67 in rules 0.11
+
+    def test_item_5_4_3_is_merged_into_5_1_3_with_no_requirement_lost(self):
+        evidence = rules_section(5).split("### 5.1 ", 1)[1].split("\n### ", 1)[0]
+        item = re.search(r"(?m)^3\. (.+)$", evidence).group(1)
+        for label in ('"[judgment]"', '"[inference]"', '"[no source]"'):
+            self.assertIn(label, item)
+        self.assertIn("Do not give it a bracket number", item)
+        citations = rules_section(5).split("### 5.4 ", 1)[1]
+        self.assertNotIn("[inference]", citations)
+        self.assertEqual(len(re.findall(r"(?m)^\d+\. ", citations)), 6)
+
+    def test_each_reference_to_a_moved_item_of_5_4_names_its_new_number(self):
+        selftest = rules_section(7)
+        self.assertIn("source types: Section 5.4 items 4 and 5.", selftest)
+        self.assertIn("sources: Section 5.4 item 2.", selftest)
+        citations = rules_section(5).split("### 5.4 ", 1)[1]
+        self.assertRegex(
+            re.search(r"(?m)^4\. (.+)$", citations).group(1), r"^Each entry"
+        )
+        self.assertIn("(5.4.4)", " ".join(self.names_of_failures()))
+        self.assertIn(
+            "(5.4 item 3)", (ROOT / "tests/evaluation/item-labels.yaml").read_text()
+        )
+        reference = (ROOT / "docs/reference/deterministic-tests.md").read_text()
+        self.assertIn("with no P, S, T or U tag (5.4.4)", reference)
+        self.assertNotIn("(5.4.5)", reference)
+
+    def names_of_failures(self):
+        checker = load("deterministic-tests.py")
+        report = {
+            "long_sentences": [],
+            "dashes": [],
+            "banned_total": 0,
+            "nominalizations": [],
+            "gerund_nouns": [],
+            "fk_grade": None,
+            "citation_order_ok": True,
+            "multi_citation_lines": [],
+            "refs_blank_line_separated": None,
+            "refs_untagged": ["1"],
+            "refs_uncited": [],
+            "cites_unlisted": [],
+            "actions": None,
+            "questions": 0,
+        }
+        return checker.failures(report)
+
+    # Invariant 3: the checker skips inline code spans and blocks when it counts words.
+    def test_22_prose_words_and_a_10_word_span_pass_at_the_limit_of_25(self):
+        span = "`" + " ".join(f"arg{i}" for i in range(10)) + "`"
+        code, report = self.report(f"{words_text(22)} {span}.\n")
+        self.assertEqual(code, 0, report["failures"])
+        self.assertEqual(report["long_sentences"], [])
+
+    def test_26_prose_words_still_fail_with_a_span_in_the_sentence(self):
+        code, report = self.report(f"{words_text(26)} `a b c`.\n")
+        self.assertEqual(code, 1)
+        self.assertIn("long sentences (4.1.1)", report["failures"])
+        self.assertEqual(report["long_sentences"][0][1], 26)
+
+    def test_a_sentence_that_is_only_a_span_does_not_crash(self):
+        path = Path(tempfile.mkdtemp()) / "page.md"
+        self.addCleanup(shutil.rmtree, path.parent)
+        path.write_text("`" + " ".join(["a"] * 40) + "`.\n")
+        result = run("deterministic-tests.py", str(path))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(json.loads(result.stdout)["long_sentences"], [])
+
+    def test_a_span_with_two_backticks_and_several_spans_are_skipped(self):
+        long_span = "`` " + " ".join(["b"] * 12) + " ``"
+        second = "`" + " ".join(["c"] * 10) + "`"
+        code, report = self.report(f"{words_text(12)} {long_span} then {second}.\n")
+        self.assertEqual(code, 0, report["failures"])
+
+    def test_instruction_mode_keeps_its_limit_of_20_for_prose_words(self):
+        span = "`" + " ".join(["a"] * 10) + "`"
+        path = Path(tempfile.mkdtemp()) / "page.md"
+        self.addCleanup(shutil.rmtree, path.parent)
+        path.write_text(f"{words_text(18)} {span}.\n")
+        self.assertEqual(
+            json.loads(
+                run("deterministic-tests.py", str(path), "--instructions").stdout
+            )["long_sentences"],
+            [],
+        )
+        path.write_text(f"{words_text(21)} {span}.\n")
+        self.assertEqual(
+            len(
+                json.loads(
+                    run("deterministic-tests.py", str(path), "--instructions").stdout
+                )["long_sentences"]
+            ),
+            1,
+        )
+
+    # script-checks.py reads sentences in its own way and does not change.
+    def test_script_checks_scores_a_stored_answer_as_before(self):
+        checks = load("script-checks.py")
+        row = checks.score(
+            STORED_0_10 / "responses/anthropic_claude-sonnet-5-5@medium/A1-s1.md"
+        )
+        self.assertEqual(row["long"], 0)
+
+    # Invariant 4: the reference page and the changelog.
+    def test_the_reference_page_says_the_checker_skips_inline_code_spans(self):
+        page = (ROOT / "docs/reference/deterministic-tests.md").read_text()
+        exemptions = page.split("## Exemptions", 1)[1]
+        self.assertIn("inline code span", exemptions)
+        self.assertIn("4.1.8", exemptions)
+
+    def test_the_changelog_names_the_exemption_under_unreleased_at_version_0_11(self):
+        changelog = (ROOT / "CHANGELOG.md").read_text()
+        unreleased = changelog.split("## [Unreleased]", 1)[1].split("\n## [", 1)[0]
+        self.assertRegex(unreleased, r"(?i)verbatim[^\n]*4\.1\.8|4\.1\.8[^\n]*verbatim")
+        self.assertRegex(unreleased, r"5\.4\.3[^\n]*5\.1\.3")
         self.assertEqual(json.loads((ROOT / "version.json").read_text())["minor"], 11)
         self.assertIn("\nVersion 0.11, ", RULES_PATH.read_text())

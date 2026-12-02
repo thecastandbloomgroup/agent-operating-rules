@@ -30,7 +30,7 @@ Without `--check`, the script prints the report and exits with 0.
 | `citation_order_ok`               | The citations are numbered in order of first use (5.4.1)                                              | false                         |
 | `multi_citation_lines`            | Each line with more than one citation (5.4.1)                                                         | the list has an entry         |
 | `refs_blank_line_separated`       | A blank line separates the reference entries (5.4.1)                                                  | false                         |
-| `refs_untagged`                   | Each reference with no P, S, T or U tag (5.4.5)                                                       | the list has an entry         |
+| `refs_untagged`                   | Each reference with no P, S, T or U tag (5.4.4)                                                       | the list has an entry         |
 | `refs_uncited`                    | Each reference that the text does not cite                                                            | the list has an entry         |
 | `cites_unlisted`                  | Each citation with no reference entry                                                                 | the list has an entry         |
 | `ref_entries`                     | The count of entries of the References list (5.4.1). No rule limits it                                | never                         |
@@ -46,4 +46,4 @@ The grade reads only the prose sentences that the sentence test reads. So a tabl
 
 ## Exemptions
 
-The script skips headings, code blocks, table rows, and lines that start with `[` or `<`. A banned word in quotes is not a hit, so a page can name a banned word as an example. The script reads `very likely` and `very unlikely` as IPCC terms, not as boosters.
+The script skips headings, code blocks, table rows, and lines that start with `[` or `<`. The script also skips each inline code span when it counts the words of a sentence against the limit of 4.1.1. A span has single or double backticks. Rule 4.1.8 asks for this. So a sentence of 22 prose words and a span of 10 words passes the limit of 25. A sentence of 26 prose words fails. Only the length test skips spans: the other tests read them as before. A banned word in quotes is not a hit, so a page can name a banned word as an example. The script reads `very likely` and `very unlikely` as IPCC terms, not as boosters.

@@ -46,6 +46,8 @@ NOMINAL = [
 ]
 GERUND_NOUN = r"\b(testing|building|measuring|planning|writing|checking|running)\s+of\b"
 PASSIVE = r"\b(is|are|was|were|be|been|being)\s+(\w+ed|\w+en|known|done|given|made|shown|written|read|sent|set|put|told|found|built|held|kept|left|lost|met|paid|said|seen|taken|thought)\b"
+# An inline code span: its words are verbatim text, so Section 4.1 item 8 leaves them out of the count.
+CODE_SPAN = re.compile(r"(`+)(?:(?!\1).)+?\1")
 EXEMPT_PREFIX = ("```", "[", "|", "<", "Assumption: <")
 
 
@@ -93,6 +95,11 @@ def sentences(text):
             if s:
                 out.append((ln, s))
     return out
+
+
+def prose_words(s):
+    """The words of a sentence that the length limit counts: all but the words of inline code spans (4.1.8)."""
+    return sum(1 for w in CODE_SPAN.sub(" ", s).split() if re.search(r"\w", w))
 
 
 def is_list_sentence(s):
@@ -196,9 +203,9 @@ def test(path, instructions=False, words=None):
     R["words"] = len(body.split())
 
     long = [
-        (ln, len(s.split()), s[:60])
+        (ln, prose_words(s), s[:60])
         for ln, s in sents
-        if len(s.split()) > limit and not is_list_sentence(s)
+        if prose_words(s) > limit and not is_list_sentence(s)
     ]
     R["long_sentences"] = long
 
@@ -301,7 +308,7 @@ def failures(R):
         "more than one citation on a line (5.4.1)": not R["multi_citation_lines"],
         "no blank line between references (5.4.1)": R["refs_blank_line_separated"]
         is not False,
-        "reference with no source-type tag (5.4.5)": not R["refs_untagged"],
+        "reference with no source-type tag (5.4.4)": not R["refs_untagged"],
         "reference never cited": not R["refs_uncited"],
         "citation with no reference": not R["cites_unlisted"],
         # A page with no End heading is not a response, so Sections 2 and 6 do not limit it.

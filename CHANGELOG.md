@@ -13,6 +13,8 @@ Each commit subject is a [Conventional Commit 1.0.0](https://www.conventionalcom
 
 ### Added
 
+- A verbatim item in the rules, 4.1.8: copy code, commands, paths, API names, error messages, numbers and units exactly, and do not count them against the word limits of 4.1.1. `bin/deterministic-tests.py` skips each inline code span, in single or double backticks, when it counts the words of a sentence (it skipped code blocks before). A sentence of 22 prose words and a span of 10 words passes the limit of 25. A sentence of 26 prose words fails. `bin/script-checks.py` is unchanged, so no stored score changes. The rule count does not rise, because 5.4.3 is merged into 5.1.3.
+
 - `bin/deterministic-tests.py` counts the questions, the assumptions and the actions in End of a response, as `questions`, `assumptions` and `actions`, beside `ref_entries`. With `--check`, a response with more than three questions (2.2) or with fewer than three or more than five actions (6.1) fails. A file with no End heading is not a response, so no page of the documentation fails on these counts.
 
 - A platform notice. The rules are supported only in the Perplexity Agent API for now. Chat apps, other provider APIs and agent harnesses are untested and unsupported. The README, the header of the rules file, the install page and the output of `install.sh` say so. The installer prints the notice for each target. The version line of the rules file still starts with `Version 0.11,`, so the installer reads the version as before.
@@ -24,6 +26,8 @@ Each commit subject is a [Conventional Commit 1.0.0](https://www.conventionalcom
 - `bin/run-evaluation.py --fresh`, and `FRESH=true` of the tasks and the evaluate job, ask again for each call of a run that has results.
 
 ### Changed
+
+- Rule 5.4.3 is merged into rule 5.1.3. It said to label a claim with no source `[inference]` or `[no source]`, with no bracket number. Rule 5.1.3 now reads: the label "[judgment]", "[inference]" or "[no source]" when the claim is your assessment or has no source. Do not give it a bracket number. No requirement is lost. The items of 5.4 after the old 5.4.3 move up by one. User documents are 5.4.3, the source-type tag is 5.4.4, the primary or secondary source is 5.4.5, and the quoted source is 5.4.6. The self-test names 5.4 items 4 and 5 for source types. The checker names the tag test as 5.4.4, and the item labels name 5.4 item 3.
 
 - **Breaking:** the self-test is one line with no count: `Self-test: assumptions logged yes, evidence yes, ...`, with ten yes/no fields. Each field names its rule in Section 7. The checker counts what the model counted before: questions, assumptions, references and actions. Section 3.3 is merged into the lead of Section 3 and into Section 7. No other file names Section 3.3. The script `bin/script-checks.py` scores each answer by the self-test form of the rules version of its run: up to 0.10, 0.11, or from 0.12. So no stored result changes: 4,574 stored answers keep each score. The rate "self-test counts right" is now "self-test right".
 

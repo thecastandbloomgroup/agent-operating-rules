@@ -89,7 +89,7 @@ items:
     secondary:
       - {taxonomy: cognitive, level: Apply, shows: "Complicated form: build actions depend on the analysis step with a dependency clause"}
       - {taxonomy: cognitive, level: Evaluate, shows: "Kepner-Tregoe or Pugh layout if it proposes a choice between fixes"}
-      - {taxonomy: cognitive, level: Apply, shows: "citations to the attachments by name (5.4 item 4)"}
+      - {taxonomy: cognitive, level: Apply, shows: "citations to the attachments by name (5.4 item 3)"}
     expected_evidence: >-
       An evidence section with numbers from the attachments, and either a first action that names the analysis
       with later fixes gated on it, or a named cause backed by attachment numbers followed by its fix; no probe,

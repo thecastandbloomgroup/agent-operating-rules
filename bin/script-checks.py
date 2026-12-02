@@ -288,7 +288,7 @@ def selftest_one_line(body, actual):
 def selftest_0_11(reported, actual):
     """Each line of the self-test of rules 0.11 that the script can check: three counts
     that the model made, and the yes/no line on the domain labels. The References line is
-    left out: a source cited by name (5.4.4) has no list entry for the script to count."""
+    left out: a source cited by name (5.4.3) has no list entry for the script to count."""
     counts = {
         "Questions asked": actual["questions"],
         "Assumptions logged": actual["assumptions"],
