@@ -4492,7 +4492,10 @@ class Release0120(unittest.TestCase):
         self.assertIn("\nVersion 0.12, 2026-12-02. ", RULES_PATH.read_text())
         changelog = (ROOT / "CHANGELOG.md").read_text()
         self.assertIn("\n## [0.12.0] - 2026-12-02\n", changelog)
-        self.assertIn(f"\n[0.12.0]: {COMPARE}/v0.11.0...v0.12.0\n", changelog)
+        # No tag v0.11.0 exists: the release of 0.11.0 is commit a5fd300.
+        self.assertIn(f"\n[0.11.0]: {COMPARE}/v0.10.0...a5fd300\n", changelog)
+        self.assertIn(f"\n[0.12.0]: {COMPARE}/a5fd300...v0.12.0\n", changelog)
+        self.assertNotIn("/v0.11.0", changelog)
         self.assertIn(f"\n[unreleased]: {COMPARE}/v0.12.0...main\n", changelog)
         self.assertNotIn("\n- ", changelog_section("Unreleased"))
 
@@ -4619,3 +4622,22 @@ class Release0120(unittest.TestCase):
         self.assertEqual(record["selftest_form"], "one-line")
         self.assertTrue(record["lite_tier"])
         self.assertEqual(record["rules_version"], "0.12")
+
+    # Cold review of change-request 117: the size and the tokens of the release.
+    def test_the_size_line_names_the_release_and_no_drop_of_tokens(self):
+        section = changelog_section("0.12.0")
+        self.assertNotIn("16,230 bytes, about 4,060 tokens", section)
+        self.assertNotIn("still starts with `Version 0.11,`", section)
+        self.assertIn("16,302 bytes, about 4,080 tokens", section)
+        page = (ROOT / "docs/explanation/what-the-evaluations-show.md").read_text()
+        for text in (section, page):
+            self.assertIn("not shown to drop", text)
+            self.assertIn("0.3%", text)
+        self.assertIn("up to 9.5 points", page)
+        lite = (RESULTS / "2026-12-02-rules-0.12-lite-results.md").read_text()
+        for text in (page, lite):
+            self.assertNotIn("probably caused", text)
+            self.assertIn("likely (66 to 100%) caused", text)
+        self.assertIn("the 0.12.0 text at 224e735", (ROOT / "README.md").read_text())
+        source = (BIN / "run-evaluation.py").read_text()
+        self.assertIn("10,523", source)
