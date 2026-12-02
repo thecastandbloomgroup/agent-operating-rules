@@ -320,7 +320,12 @@ def main():
     }
     options = {k: ctx[k] for k in ("check_text", "sandbox_note", "answer_note")}
     record = run_record(
-        ctx["date"], rules, args.rules, [p["id"] for p in prompts], args.samples, options
+        ctx["date"],
+        rules,
+        args.rules,
+        [p["id"] for p in prompts],
+        args.samples,
+        options,
     )
     (run_dir / "run.json").write_text(json.dumps(record, indent=2) + "\n")
     work = [
