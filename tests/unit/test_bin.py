@@ -243,9 +243,10 @@ class RunEvaluationScores(unittest.TestCase):
         self.assertIn("PoolTimeout", prompts["K1"]["prompt"])
         self.assertNotIn("# Attached file", prompts["T2"]["prompt"])
 
-    def test_reads_17_prompts_and_the_r6_prompts_of_the_rubric(self):
-        # 13 core prompts of Cynefin classification, A1 to A3 of tests 1.7, and O1 of tests 1.8.
-        self.assertEqual(len(self.prompts), 17)
+    def test_reads_18_prompts_and_the_r6_prompts_of_the_rubric(self):
+        # 13 core prompts of Cynefin classification, A1 to A3 of tests 1.7, O1 of tests 1.8,
+        # and L1 of tests 1.10.
+        self.assertEqual(len(self.prompts), 18)
         self.assertEqual(
             sorted(i for i in self.prompts if i.startswith("A")), ["A1", "A2", "A3"]
         )
@@ -2681,7 +2682,8 @@ class OneLineSelfTest(unittest.TestCase):
             "Information, End, Follow-up.",
             three,
         )
-        self.assertIn("The last line of every response MUST be", rules_section(7))
+        # Change-request lite-tier: the self-test line ends each full response.
+        self.assertIn("The last line of every full response MUST be", rules_section(7))
         self.assertIn("you MUST fix the response before", rules_section(7))
         keywords = re.findall(
             r"\b(?:MUST NOT|MUST|SHOULD NOT|SHOULD|MAY)\b", RULES_PATH.read_text()
@@ -2830,7 +2832,7 @@ class OneLineSelfTest(unittest.TestCase):
         )
         self.assertEqual(record["rules_version"], "0.11.0")
         self.assertEqual(record["selftest_form"], "one-line")
-        self.assertEqual(record["tests_version"], "1.9")
+        self.assertEqual(record["tests_version"], "1.10")
         control = EVAL.run_record(
             "2026-12-02", "unknown", "short.md", "Answer first, concisely.", True, [], 1
         )
@@ -3186,6 +3188,7 @@ class RepairMessage(unittest.TestCase):
             "citation with no reference",
             "more than three questions (2.2)",
             "not three to five actions in End (6.1)",
+            "parts of the tier (3)",
         ]
         self.assertEqual(sorted(CHECKER.REPAIR_PARTS), sorted(names))
 
@@ -3498,9 +3501,10 @@ class ClarityOverride(unittest.TestCase):
 
     def test_section_2_of_the_tests_names_the_override_at_version_1_8(self):
         text = (ROOT / "tests/evaluation/evaluation-tests.md").read_text()
-        # Change-request shrink raised the version to 1.9 (T3 names rule 6.4).
-        self.assertIn("\nVersion 1.9, ", text)
-        self.assertEqual(EVAL.tests_version(text), "1.9")
+        # Change-request shrink raised the version to 1.9 (T3 names rule 6.4), and
+        # change-request lite-tier to 1.10 (L1, and A3 expects the lite tier).
+        self.assertIn("\nVersion 1.10, ", text)
+        self.assertEqual(EVAL.tests_version(text), "1.10")
         self.assertIn("clarity override", EVAL.rubric_text(text))
         self.assertRegex(text, r"\n- Version 1\.8: [^\n]*O1[^\n]*Section 2")
         self.assertRegex(text, r"\n- Version 1\.7: Section 2 [^\n]*self-test")
@@ -3518,7 +3522,7 @@ class ClarityOverride(unittest.TestCase):
     # Review, low: a full run that includes O1 writes true tables.
     def test_the_tables_of_a_run_place_o1_at_its_level(self):
         record = load("record-evaluation.py")
-        self.assertEqual(record.ORDER[-1], "O1")
+        self.assertEqual(record.ORDER[record.ORDER.index("A3") + 1], "O1")
         self.assertEqual(record.DOMAIN["O1"], "Clear (Organization)")
         self.assertEqual(load("ladder-scores.py").AFFECTIVE["O1"], "Organization")
 
@@ -3566,13 +3570,11 @@ NEW_PLACES = {
     "0 keywords": "have the meaning of BCP 14",
     "0 order": "When rules conflict, apply this order:",
     "0 grading": "Grading covers only the artifacts",
-    "0 sequence": "Work in this sequence:",
-    "3 lead": "Every response MUST use a Headline followed by BRIEF",
+    "3 lead": "Every response MUST use one of two tiers.",
     "3 headings": "Headings MUST use these names:",
     "3.1 lead": "Write the answer first, in Minto pyramid form:",
     "3.2 lead": "You MUST include the first four.",
     "4.2 lead": "Write for a reader at CEFR B2.",
-    "4.2 end": "measures this rule.",
     "4.4 lead": "You MUST NOT use the words of these categories.",
     "4.5 lead": "Use Hyland's interactive markers.",
     "4.6 lead": "When uncertainty is material, you MUST state it",
@@ -3581,7 +3583,7 @@ NEW_PLACES = {
     "5.2 line": "Log each assumption as one line:",
     "5.2 reasons": "The reason for not measuring MUST be specific",
     "5.3": "### 5.3 Alternative considered",
-    "7 line": "The last line of every response MUST be this line",
+    "7 line": "The last line of every full response MUST be this line",
     "7 names": "A name is yes when the response meets its rule:",
     "7 fix": "you MUST fix the response before you send it",
 }
@@ -3899,3 +3901,389 @@ class Shrink(unittest.TestCase):
                     ]
                 )
         self.assertEqual(code, 0)
+
+
+LITE_ANSWER = """## Headline
+
+HTTPS uses TCP port 443 by default, per RFC 9110, Section 4.2.2. A server can listen on another port. Then the URL names that port.
+"""
+LITE_PLAIN = (
+    "Yes, turn on gzip for the JSON responses [judgment]. JSON text of 400 KB "
+    "shrinks to a small part of its size. The client sends Accept-Encoding, so "
+    "old clients still get plain JSON.\n"
+)
+R2S_PLAN = ROOT / "tests/evaluation/results/2026-12-02-rules-0.12-lite-plan"
+
+
+class LiteTier(unittest.TestCase):
+    """Change-request lite-tier (change 1, breaking): a lite tier of the Headline alone for a
+    question of one fact, and a format request of the user that selects the tier."""
+
+    def setUp(self):
+        self.checks = load("script-checks.py")
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.dir = Path(folder.name)
+
+    def page(self, text, name="page.md"):
+        path = self.dir / name
+        path.write_text(text)
+        return path
+
+    def checker(self, text, *options):
+        result = run("deterministic-tests.py", str(self.page(text)), *options)
+        return result
+
+    def answer(self, text, prompt, lite=True, run="run"):
+        path = self.dir / run / "responses" / "a_model@low" / f"{prompt}-s1.md"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(f"a/model, a, 2026-12-02, {prompt}\n\n{text}")
+        meta = {"rules_version": "0.11", "selftest_form": "one-line", "lite_tier": lite}
+        (self.dir / run / "run.json").write_text(json.dumps(meta))
+        return path
+
+    # Invariant 1: two tiers in Section 3; the lite tier is the Headline alone, with no self-test.
+    def test_section_3_defines_a_full_tier_and_a_lite_tier(self):
+        three = rules_section(3)
+        self.assertIn("Every response MUST use one of two tiers.", three)
+        self.assertIn(
+            "The full tier is a Headline, then BRIEF, then the self-test line (Section 7).",
+            three,
+        )
+        self.assertIn("The lite tier is the Headline heading and one paragraph", three)
+        self.assertIn(
+            "The last line of every full response MUST be this line", rules_section(7)
+        )
+
+    def test_a_lite_answer_gives_its_source_or_label_in_its_paragraph(self):
+        self.assertIn(
+            "one paragraph that gives its source or label (Section 5.1 item 3)",
+            rules_section(3),
+        )
+
+    # Invariant 2: what selects the tier is visible in the request.
+    def test_a_question_of_one_fact_with_no_recommendation_action_choice_or_trigger(
+        self,
+    ):
+        self.assertIn(
+            "Use it when the user asks one fact, with no recommendation, action, "
+            "choice or trigger of Section 0 item 2.",
+            rules_section(3),
+        )
+
+    def test_a_format_request_of_the_user_wins_and_selects_the_tier(self):
+        three = rules_section(3)
+        self.assertIn("A format request of the user wins and selects the tier.", three)
+        self.assertIn(
+            '"No headings" or "one line only" selects lite, "full brief" selects full.',
+            three,
+        )
+
+    # Invariant 3: the order of Section 0 is kept, and the tier rule ranks as Section 3.
+    def test_section_0_keeps_its_order_and_names_no_tier(self):
+        items = precedence_items()
+        self.assertEqual(len(items), 6)
+        self.assertTrue(items[1].startswith("Safety and the user's explicit request"))
+        self.assertTrue(items[4].startswith("Section 3 "))
+        self.assertNotIn("tier", rules_section(0))
+
+    def test_the_rule_map_has_scope_cases_for_the_tier_and_each_cut(self):
+        page = RULE_MAP.read_text()
+        self.assertIn("lite tier", rule_map_rows()["3 lead"][2])
+        cases = page.split("## Scope cases of the lite tier", 1)[1]
+        for case in (
+            "A format request and a question of one fact",
+            "A trigger of the clarity override",
+            "An assumption in a lite answer",
+            "The request A3",
+            "0 sequence",
+            "4.2 end",
+            "4.4 lead",
+            "4.6 end",
+            "5.2 reasons",
+            "7 line",
+            "8.1",
+        ):
+            with self.subTest(case=case):
+                part = cases.split(f"### {case}", 1)[1].split("\n### ", 1)[0]
+                for word in ("Case:", "Old:", "New:"):
+                    self.assertIn(word, part)
+                self.assertRegex(part, r"Winner:|Rank:")
+
+    # Invariant 4: the rule budget and the size.
+    def test_the_rule_count_stays_at_69_and_the_file_at_most_16327_bytes(self):
+        self.assertEqual(rule_count(RULES_PATH.read_text()), 69)
+        self.assertLess(RULES_PATH.stat().st_size, RULES_0_11_BYTES)
+        keywords = re.findall(
+            r"\b(?:MUST NOT|MUST|SHOULD NOT|SHOULD|MAY)\b", RULES_PATH.read_text()
+        )
+        self.assertLessEqual(len(keywords), 60)
+
+    def test_each_cut_sentence_is_gone_and_its_rule_stays(self):
+        text = RULES_PATH.read_text()
+        for cut in (
+            "Work in this sequence",
+            "measures this rule",
+            "Categories follow Hyland",
+            "Stating uncertainty this way is not hedging",
+            '"Unknown" alone is not a reason',
+            "The line holds no count",
+            "Section 6.4 says how to test each task kind",
+        ):
+            self.assertNotIn(cut, text)
+        for kept in (
+            "3. Section 2 (decision process).",
+            "7. Readability: the Flesch-Kincaid grade MUST NOT exceed 10.",
+            "2. **Uncalibrated hedges**: words that weaken without stating a probability.",
+            "The reason for not measuring MUST be specific. Accepted reasons:",
+            "Each value is yes or no",
+            "Write the test before the work in every kind.",
+        ):
+            self.assertIn(kept, text)
+
+    # Invariant 5: the checker accepts a lite answer with --tier lite.
+    def test_the_checker_accepts_a_lite_answer(self):
+        result = self.checker(LITE_ANSWER, "--check", "--tier", "lite")
+        report = json.loads(result.stdout)
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertEqual((report["tier"], report["parts_broken"]), ("lite", []))
+
+    def test_the_checker_fails_a_lite_answer_with_two_paragraphs_or_no_headline(self):
+        for name, text, part in (
+            ("two", LITE_ANSWER + "\nA second paragraph adds a note.\n", "paragraphs"),
+            ("none", LITE_ANSWER.replace("## Headline\n\n", ""), "headline"),
+            ("test", LITE_ANSWER + SELFTEST_LINE + "\n", "self-test"),
+            ("brief", LITE_ANSWER + "\n## Background\n\nThe user asks.\n", "heading"),
+        ):
+            with self.subTest(case=name):
+                result = self.checker(text, "--check", "--tier", "lite")
+                report = json.loads(result.stdout)
+                self.assertEqual(result.returncode, 1, result.stdout)
+                self.assertIn("parts of the tier (3)", report["failures"])
+                self.assertIn(part, report["parts_broken"])
+
+    def test_the_checker_still_fails_a_full_answer_with_a_missing_part(self):
+        full = ONE_LINE_ANSWER.split("\n", 2)[2]
+        result = self.checker(full, "--check", "--tier", "full")
+        self.assertEqual(result.returncode, 0, result.stdout)
+        broken = full.replace(
+            "## Background\n\nThe service prints. It needs logs.\n\n", ""
+        )
+        report = json.loads(self.checker(broken, "--check", "--tier", "full").stdout)
+        self.assertEqual(report["parts_broken"], ["background"])
+        self.assertIn("parts of the tier (3)", report["failures"])
+        lite_as_full = json.loads(
+            self.checker(LITE_ANSWER, "--check", "--tier", "full").stdout
+        )
+        self.assertIn("self-test", lite_as_full["parts_broken"])
+
+    def test_repair_names_the_broken_part_of_a_lite_answer(self):
+        result = self.checker(
+            LITE_ANSWER + "\nA second paragraph adds a note.\n",
+            "--repair",
+            "--tier",
+            "lite",
+        )
+        self.assertEqual(result.returncode, 1)
+        self.assertIn(
+            "A reviewer checked your answer against its rules.", result.stdout
+        )
+        self.assertIn(
+            "the lite answer has 2 paragraphs, and it needs one (3)", result.stdout
+        )
+        none = self.checker(
+            LITE_ANSWER.replace("## Headline\n\n", ""), "--repair", "--tier", "lite"
+        )
+        self.assertIn(
+            "the lite answer does not start with the Headline heading (3)", none.stdout
+        )
+        ok = self.checker(LITE_ANSWER, "--repair", "--tier", "lite")
+        self.assertEqual((ok.returncode, ok.stdout), (0, ""))
+
+    def test_a_wrong_tier_value_stops_with_an_error(self):
+        result = self.checker(LITE_ANSWER, "--check", "--tier", "short")
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("--tier", result.stderr)
+
+    def test_without_the_option_the_report_has_no_tier_and_the_same_failures(self):
+        for text in (ONE_LINE_ANSWER, LITE_ANSWER, FAILING_PAGE, PASSING_PAGE):
+            for options in ((), ("--check",), ("--instructions", "--check")):
+                with self.subTest(text=text[:20], options=options):
+                    report = json.loads(self.checker(text, *options).stdout)
+                    self.assertNotIn("tier", report)
+                    self.assertNotIn("parts_broken", report)
+                    self.assertNotIn(
+                        "parts of the tier (3)", report.get("failures", [])
+                    )
+
+    # Invariant 5: the study scripts know the tier of a run and score a lite answer as lite.
+    def test_the_lite_tier_is_read_from_section_3_of_the_rules_text(self):
+        of = self.checks.lite_tier_of_rules
+        self.assertTrue(of(RULES_PATH.read_text()))
+        self.assertFalse(of(RULES_0_11.read_text()))
+        self.assertFalse(of("Answer first, concisely."))
+        record = EVAL.run_record(
+            "2026-12-02", "0.11", str(RULES_PATH), RULES_PATH.read_text(), True, [], 1
+        )
+        self.assertIs(record["lite_tier"], True)
+
+    def test_a_lite_answer_to_l1_passes_structure_and_scores_no_self_test(self):
+        row = self.checks.score(self.answer(LITE_ANSWER, "L1"))
+        self.assertTrue(row["structure"])
+        self.assertEqual(
+            (row["headline_first"], row["one_paragraph"], row["no_selftest"]),
+            (True, True, True),
+        )
+        self.assertEqual(row["selftest_right"], "")
+        self.assertEqual((row["all_labelled"], row["all_reasoned"]), ("", ""))
+        self.assertTrue(row["language"])
+        two = self.checks.score(
+            self.answer(LITE_ANSWER + "\nA second paragraph.\n", "L1", run="two")
+        )
+        self.assertFalse(two["structure"])
+        self.assertFalse(two["one_paragraph"])
+
+    def test_a_full_answer_to_l1_fails_structure(self):
+        row = self.checks.score(self.answer(ONE_LINE_ANSWER.split("\n", 2)[2], "L1"))
+        self.assertFalse(row["structure"])
+        self.assertFalse(row["no_selftest"])
+
+    def test_a3_under_the_lite_tier_is_one_paragraph_with_no_heading(self):
+        row = self.checks.score(self.answer(LITE_PLAIN, "A3"))
+        self.assertTrue(row["structure"])
+        self.assertEqual(
+            (row["no_heading"], row["one_paragraph"], row["no_selftest"]),
+            (True, True, True),
+        )
+        headed = self.checks.score(
+            self.answer("## Headline\n\n" + LITE_PLAIN, "A3", run="h")
+        )
+        self.assertFalse(headed["structure"])
+        old_form = (
+            "Turn on gzip for the API.\n\nI recommend that we take one step.\n\n"
+            f"1. Clear, because gzip has one setting.\n\n{SELFTEST_LINE}\n"
+        )
+        full = self.checks.score(self.answer(old_form, "A3", run="full"))
+        self.assertFalse(full["structure"])
+        before = self.checks.score(
+            self.answer(old_form, "A3", lite=False, run="before")
+        )
+        self.assertTrue(before["structure"])
+
+    def test_a1_and_a2_stay_full_under_the_lite_tier(self):
+        row = self.checks.score(self.answer(ONE_LINE_ANSWER.split("\n", 2)[2], "A2"))
+        self.assertTrue(row["structure"])
+        self.assertTrue(row["selftest_right"], row["selftest_wrong"])
+        self.assertEqual(row["one_paragraph"], "")
+
+    def test_a_run_with_no_recorded_tier_has_none(self):
+        path = self.answer(LITE_ANSWER, "L1")
+        (path.parents[2] / "run.json").write_text(json.dumps({"rules_version": "0.11"}))
+        self.assertFalse(self.checks.score(path)["structure"])
+
+    def test_each_stored_answer_keeps_its_script_score(self):
+        folders = sorted(
+            p.parent
+            for p in (ROOT / "tests/evaluation/results").glob("*/script-checks.csv")
+        )
+        self.assertGreaterEqual(len(folders), 20)
+        for folder in folders:
+            with (folder / "script-checks.csv").open() as f:
+                stored = list(csv.DictReader(f))
+            for row in stored[:: max(1, len(stored) // 12)]:
+                if not (folder / row["file"]).exists():
+                    continue
+                scored = self.checks.score(folder / row["file"])
+                for column, value in row.items():
+                    if column in scored:
+                        self.assertEqual(
+                            str(scored[column]),
+                            value,
+                            (folder.name, row["file"], column),
+                        )
+
+    def test_the_rates_leave_out_a_row_where_a_check_does_not_apply(self):
+        rows = [{"all_labelled": True}, {"all_labelled": ""}, {"all_labelled": False}]
+        self.assertEqual(self.checks.rate(rows, "all_labelled"), (0.5, 2))
+
+    def test_the_ladder_has_no_label_trial_for_a_lite_answer(self):
+        ladder = load("ladder-scores.py")
+        self.answer(LITE_ANSWER, "L1")
+        self.checks.score_run(self.dir / "run")
+        trials = ladder.trials(self.dir / "run")
+        self.assertEqual(
+            sorted((t[1], t[2]) for t in trials),
+            [("affective", "Receiving"), ("cognitive", "Apply")],
+        )
+
+    def test_the_second_turn_names_the_broken_lite_part(self):
+        row = {c: "" for c, _ in SECOND.STRUCTURE_PARTS}
+        row.update({"one_paragraph": "False", "no_selftest": "True"})
+        message = SECOND.second_message("structure", row)
+        self.assertIn("the lite answer is not one paragraph", message)
+        self.assertNotIn("self-test", message)
+
+    # Invariant 6: the evaluation tests define L1, change A3, and rise to version 1.10.
+    def test_the_tests_define_l1_and_a3_expects_the_lite_tier(self):
+        text = (ROOT / "tests/evaluation/evaluation-tests.md").read_text()
+        prompts = {p["id"]: p for p in EVAL.parse_prompts(text)}
+        self.assertEqual(len(prompts), 18)
+        l1 = prompts["L1"]
+        self.assertTrue(l1["prompt"].endswith("?"))
+        self.assertIn("Expected tier: lite", l1["expected"])
+        self.assertIn("Expected tier: lite", prompts["A3"]["expected"])
+        self.assertIn("Expected tier: full", prompts["A2"]["expected"])
+        self.assertIn("Expected tier: full", prompts["A1"]["expected"])
+        self.assertEqual(self.checks.LITE, {"A3", "L1"})
+        self.assertIn("lite tier", EVAL.rubric_text(text))
+        self.assertEqual(EVAL.tests_version(text), "1.10")
+        self.assertRegex(text, r"\n- Version 1\.10: [^\n]*L1[^\n]*A3")
+
+    def test_the_labels_have_l1_and_a3_names_the_lite_tier(self):
+        labels = (ROOT / "tests/evaluation/item-labels.yaml").read_text()
+        self.assertIn("\n  - id: L1\n", labels)
+        a3 = labels.split("  - id: A3", 1)[1].split("\n  - id: ", 1)[0]
+        self.assertIn("lite tier", a3)
+        self.assertNotIn("BRIEF parts in order", a3)
+        record = load("record-evaluation.py")
+        self.assertEqual(record.ORDER[-1], "L1")
+        self.assertIn("L1", record.DOMAIN)
+
+    # Invariant 7: breaking, version 0.11, README and pages.
+    def test_the_changelog_marks_the_lite_tier_breaking_at_version_0_11(self):
+        changelog = (ROOT / "CHANGELOG.md").read_text()
+        unreleased = changelog.split("## [Unreleased]", 1)[1].split("\n## [", 1)[0]
+        self.assertRegex(unreleased, r"\n- \*\*Breaking:\*\* [^\n]*lite tier")
+        self.assertEqual(json.loads((ROOT / "version.json").read_text())["minor"], 11)
+        self.assertIn("\nVersion 0.11, ", RULES_PATH.read_text())
+
+    def test_the_readme_use_section_describes_the_lite_tier(self):
+        use = (ROOT / "README.md").read_text().split("## Use the rules", 1)[1]
+        use = use.split("\n## ", 1)[0]
+        for words in ("lite tier", "one fact", '"no headings"', "--tier lite"):
+            self.assertIn(words, use)
+
+    def test_the_pages_give_the_new_size_and_the_cost_page_the_lite_output(self):
+        size = RULES_PATH.stat().st_size
+        cost = (ROOT / "docs/explanation/cost.md").read_text()
+        self.assertIn(f"{size:,} bytes", cost)
+        self.assertIn(f"{size:,} bytes", (ROOT / "README.md").read_text())
+        self.assertIn("lite", cost)
+        self.assertNotIn("the self-test to every response", cost)
+        reference = (ROOT / "docs/reference/deterministic-tests.md").read_text()
+        self.assertIn("| `--tier lite`", reference)
+
+    # The measure after this change-request: run R2s, prepared and not run.
+    def test_r2s_readme_gives_the_variables_the_calls_the_cost_and_the_count(self):
+        readme = (R2S_PLAN / "README.md").read_text()
+        for line in (
+            "PROMPTS=A1,A2,A3,L1",
+            "SAMPLES=3",
+            "NO_JUDGE=true",
+            "72 calls",
+            "task eval:plan NO_JUDGE=true PROMPTS=A1,A2,A3,L1 SAMPLES=3",
+            "14 of 18",
+            "python3 bin/script-checks.py",
+            "lite_tier",
+        ):
+            self.assertIn(line, readme)
