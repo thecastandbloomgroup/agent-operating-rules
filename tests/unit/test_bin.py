@@ -4572,7 +4572,9 @@ class Release0120(unittest.TestCase):
             self.assertIn(level, harness)
         self.assertIn("No run measures Remember, Create or Characterization", harness)
         use = readme.split("## Use the rules", 1)[1].split("\n## ", 1)[0]
-        self.assertIn("The checker, not the self-test, is the source of the counts", use)
+        self.assertIn(
+            "The checker, not the self-test, is the source of the counts", use
+        )
         cost = readme.split("## Cost notes", 1)[1].split("\n## ", 1)[0]
         for words in ("0.0504", "0.0051", "what-the-evaluations-show.md"):
             self.assertIn(words, cost)
