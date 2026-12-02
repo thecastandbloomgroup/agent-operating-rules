@@ -1478,6 +1478,90 @@ class InstallScript(unittest.TestCase):
         self.assertTrue(text.startswith("---\nalwaysApply: true\n---"))
 
 
+ROOT = BIN.parent
+NOTICE_SUPPORTED = "supported only in the Perplexity Agent API for now"
+NOTICE_UNTESTED = (
+    "Chat apps, other provider APIs and agent harnesses are untested and unsupported."
+)
+
+
+class PlatformNotice(unittest.TestCase):
+    """A user sees the platform notice before the install, and no sentence says the opposite."""
+
+    def read(self, path):
+        return (ROOT / path).read_text()
+
+    def test_readme_has_the_notice_above_the_first_section(self):
+        top = self.read("README.md").split("\n## ", 1)[0]
+        self.assertIn(NOTICE_SUPPORTED, top)
+        self.assertIn(NOTICE_UNTESTED, top)
+
+    def test_rules_header_has_the_notice_and_the_installer_still_reads_the_version(
+        self,
+    ):
+        header = self.read("sources/model-operating-rules.md").split("\n## ", 1)[0]
+        self.assertIn(NOTICE_SUPPORTED.lower(), header.lower())
+        self.assertIn(NOTICE_UNTESTED, header)
+        out = subprocess.run(
+            ["sed", "-n", r"s/^Version \([0-9.]*\),.*/\1/p"],
+            input=header,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        version = json.loads(self.read("version.json"))
+        self.assertEqual(out.stdout.strip(), f"{version['major']}.{version['minor']}")
+
+    def test_install_page_has_the_notice(self):
+        top = self.read("docs/how-to/install-the-rules.md").split("\n## ", 1)[0]
+        self.assertIn(NOTICE_SUPPORTED, top)
+        self.assertIn(NOTICE_UNTESTED, top)
+
+    def test_installer_prints_the_notice_and_still_installs_each_target(self):
+        for target in (
+            "claude-code",
+            "codex",
+            "opencode",
+            "gemini",
+            "cursor",
+            "copilot",
+        ):
+            with self.subTest(target=target):
+                folder = tempfile.TemporaryDirectory()
+                self.addCleanup(folder.cleanup)
+                result = subprocess.run(
+                    ["sh", str(INSTALL), "--target", target, "--dir", folder.name],
+                    capture_output=True,
+                    text=True,
+                    cwd=ROOT,
+                    check=False,
+                )
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertIn(NOTICE_SUPPORTED, result.stdout + result.stderr)
+                self.assertIn(NOTICE_UNTESTED, result.stdout + result.stderr)
+                self.assertIn("installed rules 0.11", result.stdout)
+
+    def test_no_sentence_says_the_rules_work_with_any_provider(self):
+        opposite = {
+            "README.md": [
+                "from any provider",
+                "installed on every model",
+                "on every LLM they use",
+                "SHOULD run the installer for its own harness",
+            ],
+            "sources/model-operating-rules.md": ["Provider neutral"],
+            "docs/how-to/install-the-rules.md": [
+                "system prompt of each provider",
+                "SHOULD run the installer for its own harness",
+                "## Per provider",
+            ],
+        }
+        for path, phrases in opposite.items():
+            for phrase in phrases:
+                with self.subTest(path=path, phrase=phrase):
+                    self.assertNotIn(phrase, self.read(path))
+
+
 SECOND = load("second-turn.py")
 
 
