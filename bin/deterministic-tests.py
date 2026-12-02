@@ -1,7 +1,8 @@
 """First-party conformity assessment: test a Markdown file against model-operating-rules.md.
-Usage: bin/deterministic-tests.py FILE [--instructions] [--check] [--banned LIST]
+Usage: bin/deterministic-tests.py FILE [--instructions] [--check | --repair] [--banned LIST]
   --instructions  treat all sentences as instructions: 20-word limit
   --check         add the failed tests to the report, and exit 1 when one fails
+  --repair        print a repair message that names each failed part, and exit 1; print nothing and exit 0 for a pass
   --banned LIST   read the banned words from LIST, not sources/banned-words.txt
 """
 
@@ -319,6 +320,96 @@ def failures(R):
     return [name for name, ok in passes.items() if not ok]
 
 
+# The wording of a repair turn, for this script and for second-turn.py. A repair turn that
+# names the broken part fixed 10 of 12 answers, against 3 of 12 for a plain retry.
+REPAIR_FRAME = """A reviewer checked {what} against its rules.
+Broken: {parts}.
+Answer the prompt again in full."""
+
+
+def repair_message(parts, what="your answer"):
+    """The repair message for the broken parts, each a short phrase."""
+    return REPAIR_FRAME.format(what=what, parts="; ".join(parts))
+
+
+def _lines(items):
+    """ "line 3" or "lines 3, 7" for the line numbers of the entries, without a repeat."""
+    numbers = list(dict.fromkeys(str(i[0]) for i in items))
+    return ("lines " if len(numbers) > 1 else "line ") + ", ".join(numbers)
+
+
+def _listed(items, quote=True):
+    """The entries as a list for a sentence, up to five, then the count of the rest."""
+    items = list(dict.fromkeys(items))
+    shown = [f'"{i}"' if quote else str(i) for i in items[:5]]
+    if len(items) > 5:
+        shown.append(f"{len(items) - 5} more")
+    return ", ".join(shown)
+
+
+def _long(R, limit):
+    shown = "; ".join(
+        f'line {ln} has {n} words and starts "{start}"'
+        for ln, n, start in R["long_sentences"][:5]
+    )
+    more = len(R["long_sentences"]) - 5
+    rest = f"; {more} more" if more > 0 else ""
+    return f"sentences have more than {limit} words (4.1.1): {shown}{rest}"
+
+
+# One phrase for each test of failures(), by the name that failures() gives it.
+REPAIR_PARTS = {
+    "long sentences (4.1.1)": _long,
+    "dashes (4.3.1)": lambda R, limit: (
+        f"an em dash or an en dash appears on {_lines(R['dashes'])} (4.3.1)"
+    ),
+    "banned words (4.2.3, 4.2.6, 4.4)": lambda R, limit: (
+        "banned words appear (4.4): "
+        + _listed([w for hits in R["banned"].values() for w, _ in hits])
+    ),
+    "nominalizations (4.2.4)": lambda R, limit: (
+        "a noun phrase has a verb form (4.2.4): " + _listed(R["nominalizations"])
+    ),
+    "gerund nouns (4.1.6)": lambda R, limit: (
+        "a gerund is a noun (4.1.6): " + _listed(R["gerund_nouns"])
+    ),
+    "Flesch-Kincaid grade over 10 (4.1.7)": lambda R, limit: (
+        f"the Flesch-Kincaid grade is {R['fk_grade']}, over the limit of 10 (4.1.7)"
+    ),
+    "citations out of order (5.4.1)": lambda R, limit: (
+        "the citations are not numbered in order of first appearance (5.4.1)"
+    ),
+    "more than one citation on a line (5.4.1)": lambda R, limit: (
+        f"more than one citation is on {_lines(R['multi_citation_lines'])} (5.4.1)"
+    ),
+    "no blank line between references (5.4.1)": lambda R, limit: (
+        "a blank line does not separate the entries of the References list (5.4.1)"
+    ),
+    "reference with no source-type tag (5.4.4)": lambda R, limit: (
+        f"reference {_listed(R['refs_untagged'], False)} has no source-type tag "
+        "P, S, T or U at its end (5.4.4)"
+    ),
+    "reference never cited": lambda R, limit: (
+        f"reference {_listed(R['refs_uncited'], False)} is never cited in the text"
+    ),
+    "citation with no reference": lambda R, limit: (
+        f"citation {_listed(R['cites_unlisted'], False)} has no entry in the References list"
+    ),
+    "more than three questions (2.2)": lambda R, limit: (
+        f"the response asks {R['questions']} questions, and 3 is the most (2.2)"
+    ),
+    "not three to five actions in End (6.1)": lambda R, limit: (
+        f"End has {R['actions']} actions, and it needs three to five (6.1)"
+    ),
+}
+
+
+def repair(R, limit):
+    """The repair message for a report that fails, or "" for a pass."""
+    parts = [REPAIR_PARTS[name](R, limit) for name in failures(R)]
+    return repair_message(parts) if parts else ""
+
+
 if __name__ == "__main__":
     args = sys.argv[1:]
     banned = None
@@ -328,6 +419,11 @@ if __name__ == "__main__":
         del args[i : i + 2]
     path = next(a for a in args if not a.startswith("--"))
     report = test(path, "--instructions" in args, banned)
+    if "--repair" in args:
+        message = repair(report, 20 if "--instructions" in args else 25)
+        if message:
+            print(message)
+        sys.exit(1 if message else 0)
     if "--check" in args:
         report["failures"] = failures(report)
     print(json.dumps(report, indent=1, ensure_ascii=False))

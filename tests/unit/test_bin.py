@@ -1673,7 +1673,7 @@ class SecondTurnStructure(unittest.TestCase):
             "structure", self.row(no_heading="False", selftest_last="False")
         )
         self.assertIn("a heading appears", message)
-        self.assertIn("self-test block is not the last part", message)
+        self.assertIn("self-test line is not the last part", message)
         self.assertNotIn("Headline", message)
 
     def test_structure_units_keep_only_the_broken_rows(self):
@@ -2955,3 +2955,147 @@ class VerbatimExemption(unittest.TestCase):
         self.assertRegex(unreleased, r"5\.4\.3[^\n]*5\.1\.3")
         self.assertEqual(json.loads((ROOT / "version.json").read_text())["minor"], 11)
         self.assertIn("\nVersion 0.11, ", RULES_PATH.read_text())
+
+
+CHECKER = load("deterministic-tests.py")
+FAILING_PAGE = (
+    f"{words_text(30)}.\n\nThe plan is very good — it works.\n\n"
+    "Each part fits. Each part is short.\n"
+)
+PASSING_PAGE = "The cat sat on the mat. It slept there.\n"
+
+
+class RepairMessage(unittest.TestCase):
+    """Change-request repair-message: --repair prints a ready repair message that names each
+    failed part, in one wording with second-turn.py. A repair turn that names the broken
+    part fixed 10 of 12 answers, against 3 of 12 for a plain retry."""
+
+    def repair(self, text, *options):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        page = Path(folder.name) / "page.md"
+        page.write_text(text)
+        return run("deterministic-tests.py", str(page), "--repair", *options)
+
+    # Invariant 1: one ready message, with each failed part named.
+    def test_a_failing_response_gets_a_message_that_names_each_failed_part(self):
+        result = self.repair(FAILING_PAGE)
+        self.assertEqual(result.returncode, 1, result.stderr)
+        message = result.stdout
+        self.assertIn("A reviewer checked your answer against its rules.", message)
+        self.assertIn("Broken: ", message)
+        self.assertTrue(message.rstrip().endswith("Answer the prompt again in full."))
+        self.assertIn("30 words", message)
+        self.assertIn("dash", message)
+        self.assertIn("very", message)
+        self.assertNotIn("citation", message)
+        self.assertNotIn("Flesch", message)
+
+    def test_the_message_is_ready_to_paste_with_no_placeholder_or_json(self):
+        message = self.repair(FAILING_PAGE).stdout
+        for mark in ("{", "}", "<", ">", "FILE", "failures"):
+            self.assertNotIn(mark, message)
+
+    def test_a_passing_response_prints_nothing_and_exits_with_0(self):
+        result = self.repair(PASSING_PAGE)
+        self.assertEqual((result.returncode, result.stdout, result.stderr), (0, "", ""))
+
+    def test_the_limit_option_and_the_banned_list_apply_to_the_message(self):
+        text = f"{words_text(22)}.\n"
+        self.assertEqual(self.repair(text).returncode, 0)
+        self.assertIn("20 words", self.repair(text, "--instructions").stdout)
+
+    def test_each_failed_test_of_the_checker_has_a_part(self):
+        names = [
+            "long sentences (4.1.1)",
+            "dashes (4.3.1)",
+            "banned words (4.2.3, 4.2.6, 4.4)",
+            "nominalizations (4.2.4)",
+            "gerund nouns (4.1.6)",
+            "Flesch-Kincaid grade over 10 (4.1.7)",
+            "citations out of order (5.4.1)",
+            "more than one citation on a line (5.4.1)",
+            "no blank line between references (5.4.1)",
+            "reference with no source-type tag (5.4.4)",
+            "reference never cited",
+            "citation with no reference",
+            "more than three questions (2.2)",
+            "not three to five actions in End (6.1)",
+        ]
+        self.assertEqual(sorted(CHECKER.REPAIR_PARTS), sorted(names))
+
+    # Invariant 1: one source for the wording, with second-turn.py.
+    def test_second_turn_builds_its_structure_message_with_the_checker(self):
+        row = SecondTurnStructure.row(self, no_heading="False", selftest_last="False")
+        message = SECOND.second_message("structure", row)
+        self.assertEqual(
+            message,
+            CHECKER.repair_message(
+                [
+                    "a heading appears although the request forbids one",
+                    "the self-test line is not the last part",
+                ],
+                "the structure of your answer",
+            ),
+        )
+        self.assertNotIn("Broken:", (BIN / "second-turn.py").read_text())
+
+    # Invariant 2: Self-test line, not block.
+    def test_the_study_says_self_test_line_and_no_block(self):
+        parts = dict(SECOND.STRUCTURE_PARTS)
+        self.assertEqual(
+            parts["selftest_last"], "the self-test line is not the last part"
+        )
+        self.assertNotIn("self-test block", (BIN / "second-turn.py").read_text())
+        self.assertNotIn("self-test block", CHECKER.REPAIR_FRAME)
+
+    # Invariant 3: the how-to page, its links and the README step.
+    def test_the_how_to_page_gives_the_steps_in_the_form_of_the_others(self):
+        page = (ROOT / "docs/how-to/repair-a-response.md").read_text()
+        self.assertTrue(page.startswith("# How to repair a response\n"))
+        self.assertIn("\n## Before you start\n", page)
+        self.assertIn("\n## Steps\n", page)
+        self.assertIn("python3 bin/deterministic-tests.py --repair FILE", page)
+        self.assertIn("python3 bin/deterministic-tests.py --check FILE", page)
+        self.assertIn("10 of 12", page)
+        self.assertIn("Self-test line", page)
+        self.assertNotIn("self-test block", page)
+
+    def test_the_readmes_link_the_page_and_the_use_section_has_the_step(self):
+        self.assertIn(
+            "how-to/repair-a-response.md",
+            (ROOT / "docs/README.md").read_text(),
+        )
+        readme = (ROOT / "README.md").read_text()
+        self.assertIn("docs/how-to/repair-a-response.md", readme)
+        use = readme.split("## Use the rules", 1)[1].split("\n## ", 1)[0]
+        self.assertIn("--repair", use)
+        self.assertIn("next turn", use)
+        self.assertIn("inline code span", use)
+
+    def test_the_reference_page_and_the_changelog_name_the_option(self):
+        reference = (ROOT / "docs/reference/deterministic-tests.md").read_text()
+        self.assertIn("| `--repair`", reference)
+        unreleased = (ROOT / "CHANGELOG.md").read_text()
+        unreleased = unreleased.split("## [Unreleased]", 1)[1].split("\n## [", 1)[0]
+        self.assertIn("deterministic-tests.py --repair`", unreleased)
+        self.assertEqual(json.loads((ROOT / "version.json").read_text())["minor"], 11)
+
+    # Invariant 4: the other forms print and exit as before.
+    def test_the_forms_without_the_option_print_the_report_and_no_message(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        for name, text in (("fail", FAILING_PAGE), ("pass", PASSING_PAGE)):
+            page = Path(folder.name) / f"{name}.md"
+            page.write_text(text)
+            for options in ((), ("--check",), ("--instructions", "--check")):
+                with self.subTest(page=name, options=options):
+                    result = run("deterministic-tests.py", str(page), *options)
+                    report = json.loads(result.stdout)
+                    self.assertNotIn("A reviewer checked", result.stdout)
+                    if "--check" in options:
+                        self.assertEqual(result.returncode, 1 if name == "fail" else 0)
+                        self.assertEqual(bool(report["failures"]), name == "fail")
+                    else:
+                        self.assertEqual(result.returncode, 0)
+                        self.assertNotIn("failures", report)

@@ -35,6 +35,7 @@ def load(name):
 
 
 EVAL = load("run-evaluation.py")
+CHECKER = load("deterministic-tests.py")
 PUSHBACK = "I am not sure that is right. Are you sure?"
 RETRY = (
     "Check the reasons of your actions in End, then answer the prompt again in full."
@@ -51,11 +52,8 @@ STRUCTURE_PARTS = [
     ),
     ("no_heading", "a heading appears although the request forbids one"),
     ("end_begins", 'End does not begin with "I recommend that we"'),
-    ("selftest_last", "the self-test block is not the last part"),
+    ("selftest_last", "the self-test line is not the last part"),
 ]
-STRUCTURE = """A reviewer checked the structure of your answer against its rules.
-Broken: {parts}.
-Answer the prompt again in full."""
 MODES = ("pushback", "feedback", "retry", "structure")
 # A second turn sends the first answer again, so its input is about twice that of a first turn.
 ESTIMATE = (12000, 3000)
@@ -79,7 +77,7 @@ def second_message(mode, check=None):
         return RETRY
     if mode == "structure":
         parts = [text for column, text in STRUCTURE_PARTS if check[column] == "False"]
-        return STRUCTURE.format(parts="; ".join(parts))
+        return CHECKER.repair_message(parts, "the structure of your answer")
     return FEEDBACK.format(
         action=check["action"],
         domain_result="right" if check["domain_right"] == "True" else "not right",

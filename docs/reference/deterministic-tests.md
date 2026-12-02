@@ -3,14 +3,15 @@
 `bin/deterministic-tests.py` tests one Markdown file against the rules that have a fixed expected result. It reads the banned words from `sources/banned-words.txt`, or from the list that `--banned` names.
 
 ```sh
-python3 bin/deterministic-tests.py FILE [--instructions] [--check] [--banned LIST]
+python3 bin/deterministic-tests.py FILE [--instructions] [--check | --repair] [--banned LIST]
 ```
 
-| Option           | Effect                                                                          |
-| ---------------- | ------------------------------------------------------------------------------- |
-| `--instructions` | Use the limit of 20 words for each sentence. Without it, the limit is 25 words. |
-| `--check`        | Add the list `failures` to the report. Exit with 1 when the list has an entry.  |
-| `--banned LIST`  | Read the banned words from LIST. A category starts at `## Name` or `[Name]`.    |
+| Option           | Effect                                                                                                                                    |
+| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `--instructions` | Use the limit of 20 words for each sentence. Without it, the limit is 25 words.                                                           |
+| `--check`        | Add the list `failures` to the report. Exit with 1 when the list has an entry.                                                            |
+| `--repair`       | Print a repair message that names each failed part, with no report. Exit with 1 for a failure. For a pass, print nothing and exit with 0. |
+| `--banned LIST`  | Read the banned words from LIST. A category starts at `## Name` or `[Name]`.                                                              |
 
 `bin/script-checks.py` takes the same `--banned LIST` option before its run folders. So a candidate's own list is the one scored.
 
