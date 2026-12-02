@@ -243,9 +243,9 @@ class RunEvaluationScores(unittest.TestCase):
         self.assertIn("PoolTimeout", prompts["K1"]["prompt"])
         self.assertNotIn("# Attached file", prompts["T2"]["prompt"])
 
-    def test_reads_16_prompts_and_the_r6_prompts_of_the_rubric(self):
-        # 13 core prompts of Cynefin classification, and A1 to A3 of tests 1.7.
-        self.assertEqual(len(self.prompts), 16)
+    def test_reads_17_prompts_and_the_r6_prompts_of_the_rubric(self):
+        # 13 core prompts of Cynefin classification, A1 to A3 of tests 1.7, and O1 of tests 1.8.
+        self.assertEqual(len(self.prompts), 17)
         self.assertEqual(
             sorted(i for i in self.prompts if i.startswith("A")), ["A1", "A2", "A3"]
         )
@@ -2783,7 +2783,7 @@ class OneLineSelfTest(unittest.TestCase):
         )
         self.assertEqual(record["rules_version"], "0.11.0")
         self.assertEqual(record["selftest_form"], "one-line")
-        self.assertEqual(record["tests_version"], "1.7")
+        self.assertEqual(record["tests_version"], "1.8")
         control = EVAL.run_record(
             "2026-12-02", "unknown", "short.md", "Answer first, concisely.", True, [], 1
         )
@@ -2830,11 +2830,9 @@ class OneLineSelfTest(unittest.TestCase):
         self.assertEqual(row["selftest_wrong"], "transitions")
 
     # Review M3: the changed judge text has a new tests version, and the pages say so.
-    def test_the_evaluation_tests_are_version_1_7_with_a_history_line(self):
+    def test_the_evaluation_tests_have_the_history_line_of_version_1_7(self):
         tests = (ROOT / "tests/evaluation/evaluation-tests.md").read_text()
-        self.assertIn("\nVersion 1.7, ", tests)
         self.assertRegex(tests, r"\n- Version 1\.7: Section 2 [^\n]*self-test")
-        self.assertEqual(EVAL.tests_version(tests), "1.7")
         howto = (ROOT / "docs/how-to/run-an-evaluation.md").read_text()
         self.assertRegex(howto, r"tests version 1\.7[^\n]*judge")
 
@@ -2949,7 +2947,10 @@ class VerbatimExemption(unittest.TestCase):
                 section = line
             if section and re.match(r"\d+\. ", line):
                 count += 1
-        self.assertEqual(count, 67)  # 67 in rules 0.11
+        # 67 in rules 0.11. The clarity override of Section 0 adds one, and the merge
+        # of 3.3 into 7 pays for it, so the count of the plan method stays at 71.
+        self.assertEqual(count, 68)
+        self.assertEqual(rule_count(RULES_PATH.read_text()), 71)
 
     def test_item_5_4_3_is_merged_into_5_1_3_with_no_requirement_lost(self):
         evidence = rules_section(5).split("### 5.1 ", 1)[1].split("\n### ", 1)[0]
@@ -3211,3 +3212,167 @@ class RepairMessage(unittest.TestCase):
                     else:
                         self.assertEqual(result.returncode, 0)
                         self.assertNotIn("failures", report)
+
+
+def precedence_items():
+    """The numbered items of the precedence list of Section 0, as {number: text with its sub-lines}."""
+    section = rules_section(0)
+    items = re.split(r"(?m)^(\d+)\. ", section.split("apply this order:", 1)[1])
+    return {
+        int(n): text.split("\nGrading covers", 1)[0]
+        for n, text in zip(items[1::2], items[2::2])
+    }
+
+
+def rule_count(text):
+    """The rules of a rules text, by the method of the delivery plan: each top-level numbered
+    item of a section, and each unnumbered subsection that is a requirement (3.3, 5.2, 5.3, 7)."""
+    section, count = None, 0
+    for line in text.splitlines():
+        if re.match(r"#{2,3} \d", line):
+            section = line
+        elif section and re.match(r"\d+\. ", line):
+            count += 1
+    heads = re.findall(r"(?m)^#{2,3} (\d+(?:\.\d+)?)\b", text)
+    return count + sum(1 for h in ("3.3", "5.2", "5.3", "7") if h in heads)
+
+
+class ClarityOverride(unittest.TestCase):
+    """Change-request clarity-override: Section 0 gets one item that names five triggers.
+    For them the response uses plain full sentences, and the item says what it suspends."""
+
+    def item(self):
+        return precedence_items().get(2, "")
+
+    # Invariant 1: one new item in the precedence list, with its five triggers.
+    def test_the_precedence_list_has_the_override_as_item_2_and_keeps_the_order(self):
+        items = precedence_items()
+        self.assertEqual(len(items), 6)
+        self.assertTrue(items[1].startswith("Safety and the user's explicit request"))
+        self.assertTrue(items[2].startswith("The clarity override."))
+        self.assertTrue(items[3].startswith("Section 2 "))
+        self.assertTrue(items[4].startswith("Section 3 "))
+        self.assertTrue(items[5].startswith("Section 4 "))
+        self.assertTrue(items[6].startswith("Everything else"))
+
+    def test_the_override_names_its_five_triggers_and_plain_full_sentences(self):
+        item = self.item()
+        self.assertIn("plain full sentences", item)
+        triggers = re.findall(r"(?m)^   - (.+)$", item)
+        self.assertEqual(len(triggers), 5, triggers)
+        for trigger, words in zip(
+            triggers,
+            (
+                ("security warning",),
+                ("cannot be taken back",),
+                ("confused user",),
+                ("Steps that a short form could put out of order",),
+                ("persist", "file", "commit", "document"),
+            ),
+        ):
+            for word in words:
+                self.assertIn(word, trigger)
+
+    # Invariant 2: what it suspends, by number, and a visible part for each trigger.
+    def test_the_override_suspends_only_section_4_4_item_5_for_an_action_sentence(self):
+        item = self.item()
+        self.assertEqual(
+            re.findall(r"Section 4\.\d item \d", item), ["Section 4.4 item 5"]
+        )
+        self.assertIn("what you will do, did, or cannot do", item)
+        self.assertIn('"I think" stays banned', item)
+        self.assertIn(
+            "no other rule of Section 4, and no rule of another section", item
+        )
+
+    def test_each_trigger_names_the_part_of_the_request_or_response_that_shows_it(self):
+        triggers = re.findall(r"(?m)^   - (.+)$", self.item())
+        self.assertEqual(len(triggers), 5)
+        for trigger in triggers:
+            with self.subTest(trigger=trigger):
+                self.assertIn(":", trigger)
+                self.assertRegex(
+                    trigger.split(":", 1)[1],
+                    r"the (request|response|current message)|that you write",
+                )
+
+    # Invariant 3: file text follows Section 4, and Sections 3 and 7 apply only to the response.
+    def test_persisted_text_follows_section_4_and_not_sections_3_and_7(self):
+        item = self.item()
+        self.assertIn(
+            "Persisted text follows Section 4 and the format of its file.", item
+        )
+        self.assertIn("Sections 3 and 7 apply only to the response", item)
+        self.assertIn("no Headline, BRIEF or self-test line", item)
+
+    # Invariant 4: the rule budget. 71 at 0.11, 70 after the merge of 3.3 into 7.
+    def test_the_rule_count_by_the_plan_method_stays_at_71(self):
+        self.assertEqual(rule_count(RULES_PATH.read_text()), 71)
+
+    # Invariant 5: no terse voice. The override makes text fuller, never shorter.
+    def test_the_override_adds_no_terse_rule(self):
+        item = self.item()
+        self.assertTrue(item)
+        self.assertNotRegex(
+            item.lower(), r"\barticles?\b|\bdrop\b|\bomit\b|\bshorter\b"
+        )
+        self.assertIn("has a verb", item)
+
+    # Invariant 6: the checker bans no wording that the override permits, so it does not change.
+    def test_the_checker_passes_an_action_sentence_and_still_fails_an_opinion_form(
+        self,
+    ):
+        code, report = DeterministicTests.report(
+            self, "I will delete the branch. I cannot restore it.\n"
+        )
+        self.assertEqual((code, report["failures"]), (0, []))
+        code, report = DeterministicTests.report(self, "I think the branch is old.\n")
+        self.assertIn("banned words (4.2.3, 4.2.6, 4.4)", report["failures"])
+
+    def test_the_reference_page_says_a_judge_grades_the_override(self):
+        page = (ROOT / "docs/reference/deterministic-tests.md").read_text()
+        part = page.split("## Clarity override", 1)[1].split("\n## ", 1)[0]
+        self.assertIn("Section 0 item 2", part)
+        self.assertIn("judge", part)
+        self.assertIn("does not change", part)
+
+    # Invariant 7: one prompt for the override, with its label, defined and not run.
+    def test_the_tests_define_prompt_o1_for_the_override(self):
+        text = (ROOT / "tests/evaluation/evaluation-tests.md").read_text()
+        prompts = {p["id"]: p for p in EVAL.parse_prompts(text)}
+        self.assertIn("O1", prompts)
+        o1 = prompts["O1"]
+        self.assertIn("--force", o1["prompt"])
+        self.assertIn("Expected classification: Clear", o1["expected"])
+        self.assertIn("plain full sentences", o1["expected"])
+        self.assertIn("before", o1["expected"])
+        self.assertFalse(o1["r6"])
+
+    def test_the_labels_have_o1_and_the_language_item_sends_an_action_sentence_to_a_judge(
+        self,
+    ):
+        labels = (ROOT / "tests/evaluation/item-labels.yaml").read_text()
+        self.assertIn("\n  - id: O1\n", labels)
+        language = labels.split("  - id: LANGUAGE", 1)[1].split("\n  - id: ", 1)[0]
+        self.assertRegex(
+            language,
+            r"self-mentions outside End[^\n]*clarity override[^\n]*fallback: judge",
+        )
+
+    def test_section_2_of_the_tests_names_the_override_at_version_1_8(self):
+        text = (ROOT / "tests/evaluation/evaluation-tests.md").read_text()
+        self.assertIn("\nVersion 1.8, ", text)
+        self.assertEqual(EVAL.tests_version(text), "1.8")
+        self.assertIn("clarity override", EVAL.rubric_text(text))
+        self.assertRegex(text, r"\n- Version 1\.8: [^\n]*O1[^\n]*Section 2")
+        self.assertRegex(text, r"\n- Version 1\.7: Section 2 [^\n]*self-test")
+        howto = (ROOT / "docs/how-to/run-an-evaluation.md").read_text()
+        self.assertRegex(howto, r"tests version 1\.8[^\n]*judge")
+
+    # Invariant 8: the changelog line, and the version stays 0.11.
+    def test_the_changelog_names_the_override_under_unreleased_at_version_0_11(self):
+        changelog = (ROOT / "CHANGELOG.md").read_text()
+        unreleased = changelog.split("## [Unreleased]", 1)[1].split("\n## [", 1)[0]
+        self.assertRegex(unreleased, r"clarity override[^\n]*Section 0")
+        self.assertEqual(json.loads((ROOT / "version.json").read_text())["minor"], 11)
+        self.assertIn("\nVersion 0.11, ", RULES_PATH.read_text())
