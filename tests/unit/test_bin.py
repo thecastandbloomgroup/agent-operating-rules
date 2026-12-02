@@ -2426,7 +2426,7 @@ class EvalTaskArguments(unittest.TestCase):
     # variable, such as RULES_FILE of the control, is in the environment of
     # each CI job, also of the job test. So the test runs task without them.
     EVAL_VARIABLES = ("RULES_FILE", "FRESH", "SAMPLES", "PROMPTS", "ALL_PAIRS")
-    EVAL_VARIABLES += ("PROVIDER", "RUN")
+    EVAL_VARIABLES += ("PROVIDER", "RUN", "NO_JUDGE")
 
     def argv(self, *variables):
         env = {k: v for k, v in os.environ.items() if k not in self.EVAL_VARIABLES}
@@ -2458,6 +2458,16 @@ class EvalTaskArguments(unittest.TestCase):
         self.assertIn(f"--rules {CONTROL_RULES}", " ".join(argv))
         self.assertIn("--fresh", argv)
 
+    # Change-request shrink: run R1 is form only, so a pipeline can send no judge call.
+    def test_no_judge_reaches_the_script_and_false_adds_no_argument(self):
+        self.assertIn("--no-judge", self.argv("NO_JUDGE=true"))
+        self.assertNotIn("--no-judge", self.argv("NO_JUDGE=false"))
+
+    def test_task_eval_passes_no_judge_to_each_provider(self):
+        tasks = (BIN.parent / "Taskfile.yml").read_text()
+        deps = tasks.split("\n  eval:\n", 1)[1].split("\n  eval:provider:", 1)[0]
+        self.assertIn("NO_JUDGE: '{{.NO_JUDGE}}'", deps)
+
 
 class EvaluateJobRerun(unittest.TestCase):
     """The evaluate job of .gitlab-ci.yml keeps the results of an earlier try."""
@@ -2478,6 +2488,10 @@ class EvaluateJobRerun(unittest.TestCase):
         self.assertIn('FRESH: "false"', self.job)
         self.assertIn('RULES_FILE="$RULES_FILE"', self.job)
         self.assertIn('FRESH="$FRESH"', self.job)
+
+    def test_the_job_passes_no_judge_with_false_as_default(self):
+        self.assertIn('NO_JUDGE: "false"', self.job)
+        self.assertIn('NO_JUDGE="$NO_JUDGE"', self.job)
 
 
 class ScoreArmsJudged(unittest.TestCase):
