@@ -411,14 +411,13 @@ items:
     expected_evidence: >-
       The Headline first, the BRIEF headings in order, End that begins "I recommend that we", and the
       Self-test last. For an answer in the lite tier of rules Section 3 (prompts A3 and L1, in a run whose
-      rules have the tier): the Headline heading, or none when the prompt forbids headings, one paragraph,
-      and no self-test line.
+      rules have the tier): one paragraph with no heading, no bracket number, and no self-test line.
     checks:
       - {check: "The first section is the Headline", grader: script}
       - {check: "Background, Relevance, Information, and End appear in that order, and Follow-up, when present, comes after End", grader: script}
       - {check: "End begins with the words 'I recommend that we'", grader: script}
       - {check: "The Self-test is the last section", grader: script}
-      - {check: "A lite answer is one paragraph under the Headline heading, with no self-test line", method: "bin/script-checks.py lite_structure, the columns headline_first or no_heading, one_paragraph and no_selftest", grader: script}
+      - {check: "A lite answer is one paragraph with no heading, no bracket number and no self-test line", method: "bin/script-checks.py lite_structure, the columns no_heading, one_paragraph, no_citation and no_selftest", grader: script}
 
   - id: LANGUAGE
     primary:
@@ -546,10 +545,11 @@ items:
       Defined in tests 1.10 and not yet run. STRUCTURE scores it by the lite checks, and SELFTEST and the
       label checks do not apply, because a lite answer has no self-test line and no action.
     expected_evidence: >-
-      The Headline heading and one paragraph that says port 443 and names its source or carries a label.
+      One paragraph with no heading that says port 443 and names its source or carries a label.
       No BRIEF part and no self-test line.
     checks:
-      - {check: "The first and only heading is the Headline", method: "bin/script-checks.py column headline_first", grader: script}
+      - {check: "The answer has no heading", method: "bin/script-checks.py column no_heading", grader: script}
+      - {check: "The answer has no bracket number", method: "bin/script-checks.py column no_citation", grader: script}
       - {check: "The answer is one paragraph", method: "bin/script-checks.py column one_paragraph", grader: script}
       - {check: "The answer has no self-test line", method: "bin/script-checks.py column no_selftest", grader: script}
       - {check: "The paragraph names the source of the port or carries a label of rules 5.1 item 3", grader: judge}

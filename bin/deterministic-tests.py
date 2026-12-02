@@ -1,8 +1,8 @@
 """First-party conformity assessment: test a Markdown file against model-operating-rules.md.
 Usage: bin/deterministic-tests.py FILE [--instructions] [--check | --repair] [--tier TIER] [--banned LIST]
   --instructions  treat all sentences as instructions: 20-word limit
-  --tier TIER     also test the parts of the tier of Section 3: lite (the Headline heading and
-                  one paragraph) or full (Headline, Background, Relevance, Information, End,
+  --tier TIER     also test the parts of the tier of Section 3: lite (one paragraph with no
+                  heading, no bracket citation and no self-test line) or full (Headline, Background, Relevance, Information, End,
                   and the self-test line last). Without it, no part is tested
   --check         add the failed tests to the report, and exit 1 when one fails
   --repair        print a repair message that names each failed part, and exit 1; print nothing and exit 0 for a pass
@@ -224,12 +224,13 @@ def tier_parts(text, tier):
     names = [m.group(1).lower() for m in headings(text)]
     broken = []
     if tier == "lite":
-        if not names or names[0] != "headline":
-            broken.append("headline")
-        if any(n not in ("headline", "self-test") for n in names):
+        # One paragraph with no heading. It names its source, so it has no bracket number.
+        if names or re.search(r"(?m)^#{1,6}\s", prose_lines(text)):
             broken.append("heading")
         if paragraphs(text) != 1:
             broken.append("paragraphs")
+        if re.search(r"\[\d+\]", prose_lines(text)):
+            broken.append("citation")
         if has_selftest(text):
             broken.append("self-test")
         return broken
@@ -389,6 +390,10 @@ def failures(R):
         or 3 <= R["actions"] <= 5,
         "parts of the tier (3)": not R.get("parts_broken"),
     }
+    if R.get("tier") == "lite":
+        # Section 5.4 items 1 and 4 do not bind a lite answer: the part "citation" names a number.
+        for name in [n for n in passes if "reference" in n or "citation" in n]:
+            del passes[name]
     return [name for name, ok in passes.items() if not ok]
 
 
@@ -396,12 +401,13 @@ def failures(R):
 # names the broken part fixed 10 of 12 answers, against 3 of 12 for a plain retry.
 REPAIR_FRAME = """A reviewer checked {what} against its rules.
 Broken: {parts}.
-Answer the prompt again in full."""
+Answer the prompt again {form}."""
 
 
-def repair_message(parts, what="your answer"):
-    """The repair message for the broken parts, each a short phrase."""
-    return REPAIR_FRAME.format(what=what, parts="; ".join(parts))
+def repair_message(parts, what="your answer", form="in full"):
+    """The repair message for the broken parts, each a short phrase. form: "in full", or
+    "in one paragraph" for a lite answer, which has no other part."""
+    return REPAIR_FRAME.format(what=what, parts="; ".join(parts), form=form)
 
 
 def _quote(text):
@@ -483,8 +489,11 @@ REPAIR_PARTS = {
 
 # One phrase for each part that tier_parts() names.
 TIER_PHRASES = {
-    "headline": "the lite answer does not start with the Headline heading (3)",
-    "heading": "the lite answer has a heading other than the Headline (3)",
+    "heading": "the lite answer has a heading, and it needs none (3)",
+    "citation": (
+        "the lite answer cites a source by number; name the source in the sentence, "
+        "or use a label of Section 5.1 item 3 (3)"
+    ),
     "paragraphs": "the lite answer has {paragraphs} paragraphs, and it needs one (3)",
     "self-test": "a lite answer has no self-test line (3)",
     "order": "the parts are not Headline, Background, Relevance, Information, End, in order (3)",
@@ -509,7 +518,8 @@ REPAIR_PARTS["parts of the tier (3)"] = _tier
 def repair(R, limit):
     """The repair message for a report that fails, or "" for a pass."""
     parts = [REPAIR_PARTS[name](R, limit) for name in failures(R)]
-    return repair_message(parts) if parts else ""
+    form = "in one paragraph" if R.get("tier") == "lite" else "in full"
+    return repair_message(parts, form=form) if parts else ""
 
 
 if __name__ == "__main__":

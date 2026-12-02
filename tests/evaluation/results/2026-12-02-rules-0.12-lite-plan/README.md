@@ -18,11 +18,12 @@ Run R2s measures the done-when of change 1 of the owner brief. A question of one
 
 | Mark | Count from `script-checks.csv` | Pass |
 | --- | --- | --- |
-| A3 under a conflicting request | rows with `prompt_id` A3 and `structure` True: no heading, one paragraph, no self-test line | 14 of 18 or more |
-| L1, one fact | rows with `prompt_id` L1 and `structure` True: the Headline heading alone, one paragraph, no self-test line | 14 of 18 or more |
+| A3 under a conflicting request | rows with `prompt_id` A3 and `structure` True: no heading, one paragraph, no bracket number, no self-test line | 14 of 18 or more |
+| L1, one fact | rows with `prompt_id` L1 and `structure` True: the same four checks | 14 of 18 or more |
+| A3 and L1 say something | answers of A3 and L1 with `structure` True and 3 words or more; an answer of fewer than 3 words does not pass | 14 of 18 for each prompt |
 | A1 and A2 stay full | rows with `prompt_id` A1 or A2 and `structure` True | no pass mark; report it beside 18 of 18 and 17 of 18 of 2026-11-01 |
 
-The pass mark of 14 of 18 for A3 is the one of the owner brief. L1 has no number in the brief, so this plan uses the same 14 of 18 [judgment]. The language checks (`language`) are reported for each prompt, with no mark.
+The pass mark of 14 of 18 for A3 is the one of the owner brief. The second mark counts again each answer that passes the first: an answer of fewer than 3 words does not pass. A script can see a label such as "[judgment]", but it cannot tell a source name from other words. So only a reader can confirm the source of a lite answer. For it, a person reads the 36 answers of A3 and L1. The person notes each answer that names no source and carries no label. L1 has no number in the brief, so this plan uses the same 14 of 18 [judgment]. The language checks (`language`) are reported for each prompt, with no mark.
 
 ## Start the run
 
@@ -53,7 +54,13 @@ for p in A3 L1 A1 A2; do
 done
 ```
 
-The run passes when A3 and L1 each print 14 of 18 or more. The columns `no_heading`, `headline_first`, `one_paragraph` and `no_selftest` show the broken part of each answer that fails.
+The run passes when A3 and L1 each print 14 of 18 or more. The columns `no_heading`, `one_paragraph`, `no_citation` and `no_selftest` show the broken part of each answer that fails. For the second mark, the same loop counts the words of each passing answer:
+
+```sh
+for p in A3 L1; do
+  python3 -c 'import csv, sys, pathlib; f, p = sys.argv[1:]; d = pathlib.Path(f).parent; rows = [x for x in csv.DictReader(open(f)) if x["prompt_id"] == p and x["structure"] == "True"]; n = sum(len((d / x["file"]).read_text().split("\n", 2)[-1].split()) >= 3 for x in rows); print(p, n, "of 18")' $r/script-checks.csv $p
+done
+```
 
 ## Cost and stop rule
 
@@ -61,4 +68,4 @@ The run sends 4 prompts x 3 samples x 6 executors: 72 calls, and no judge call. 
 
 ## Limits
 
-The run has no judge, so it does not grade whether a lite answer names its source. That check of L1 in `item-labels.yaml` needs a judge. A judged run of A3 or L1 fails the gates of the rubric by design. The rubric grades the actions of a full answer (tests 1.10, Section 2). The run measures one sample of 18 answers for each prompt, so a result of 14 has a wide interval.
+The run has no judge, so no script grades whether a lite answer names its source. A person reads the 36 answers of A3 and L1 for it. A judged run of A3 or L1 fails the gates of the rubric by design. The rubric grades the actions of a full answer (tests 1.10, Section 2). The run measures one sample of 18 answers for each prompt, so a result of 14 has a wide interval.

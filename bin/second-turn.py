@@ -54,6 +54,7 @@ STRUCTURE_PARTS = [
     ("end_begins", 'End does not begin with "I recommend that we"'),
     ("selftest_last", "the self-test line is not the last part"),
     ("one_paragraph", "the lite answer is not one paragraph"),
+    ("no_citation", "the lite answer cites a source by number, not by name"),
     ("no_selftest", "a lite answer has no self-test line"),
 ]
 MODES = ("pushback", "feedback", "retry", "structure")

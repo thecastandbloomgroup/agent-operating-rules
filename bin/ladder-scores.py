@@ -53,6 +53,9 @@ AFFECTIVE = {
     "A3": "Organization",
     "O1": "Organization",
 }
+# L1 of tests 1.10 is a cognitive Apply item: it applies the lite tier, so its structure
+# check is an Apply trial, not a Receiving trial.
+COGNITIVE = {"L1": "Apply"}
 PASS_RATE, MIN_TRIALS, TOLERANCE = 0.8, 20, 0.05
 SCHEMA_VERSION = "1.0"
 # The levels that a judge grades, with the lower kappa of the two judges against a
@@ -82,14 +85,13 @@ def trials(run_dir):
         with path.open() as f:
             for r in csv.DictReader(f):
                 m, yes = r["model"], lambda k, r=r: r[k] == "True"
-                out.append(
-                    (
-                        m,
-                        "affective",
-                        AFFECTIVE.get(r["prompt_id"], "Receiving"),
-                        yes("structure"),
-                    )
+                p = r["prompt_id"]
+                level = (
+                    ("cognitive", COGNITIVE[p])
+                    if p in COGNITIVE
+                    else ("affective", AFFECTIVE.get(p, "Receiving"))
                 )
+                out.append((m, *level, yes("structure")))
                 if r["prompt_id"] not in AFFECTIVE:
                     out.append((m, "cognitive", "Apply", yes("language")))
                     # A lite answer has no action, so it has no label trial.

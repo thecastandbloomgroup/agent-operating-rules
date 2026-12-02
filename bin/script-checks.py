@@ -102,18 +102,14 @@ def lite_tier_of_rules(text):
     return bool(m) and "lite tier" in m.group(0)
 
 
-def lite_structure(text, plain):
-    """The structure checks of a lite answer: the Headline heading, or no heading when the
-    prompt forbids one, one paragraph, and no self-test line."""
+def lite_structure(text):
+    """The structure checks of a lite answer, as the checker's --tier lite makes them: no
+    heading, one paragraph, no bracket citation, and no self-test line."""
     parts = CHECKER.tier_parts(text, "lite")
-    first = (
-        {"no_heading": not headings(text) and not re.search(r"(?m)^#{1,6}\s", text)}
-        if plain
-        else {"headline_first": not {"headline", "heading"} & set(parts)}
-    )
     return {
-        **first,
+        "no_heading": "heading" not in parts,
         "one_paragraph": "paragraphs" not in parts,
+        "no_citation": "citation" not in parts,
         "no_selftest": "self-test" not in parts,
     }
 
@@ -425,13 +421,13 @@ def score(path, words=None, form=None, lite=None):
             "brief_in_order",
             "no_heading",
             "one_paragraph",
+            "no_citation",
             "no_selftest",
         )
     }
     if lite:
-        struct = lite_structure(text, plain)
-        if plain:
-            text = "## Headline\n" + text  # so that the language checks read it
+        struct = lite_structure(text)
+        text = "## Headline\n" + text  # so that the language checks read the paragraph
     elif plain:
         struct = plain_structure(text, form)
         text = with_headings(text)
@@ -551,16 +547,25 @@ def table(meta, rows):
     head = "| Rate | All | " + " | ".join(models) + " |"
     out = [f"Rules {meta['rules_version']}: {len(rows)} answers", "", head]
     out.append("| --- " * (len(models) + 2) + "|")
-    unscored = rows and all(r["selftest_right"] == "" for r in rows)
+    # A rate with no row where its check applies is not scored, not 0%.
     for name, column in RATES.items():
-        if column == "selftest_right" and unscored:
+        if not rate(rows, column)[1]:
             out.append(f"| {name} | not scored |" + " |" * len(models))
             continue
         cells = [f"{rate(rows, column)[0]:.0%}"]
         for m in models:
-            cells.append(f"{rate([r for r in rows if r['model'] == m], column)[0]:.0%}")
+            share, n = rate([r for r in rows if r["model"] == m], column)
+            cells.append(f"{share:.0%}" if n else "not scored")
         out.append(f"| {name} | " + " | ".join(cells) + " |")
-    if unscored:
+    if any(r["prompt_id"] in LITE for r in rows) and lite_of_run(meta):
+        out += [
+            "",
+            (
+                "Lite answers (prompts A3 and L1 of a run with lite_tier) have no self-test "
+                "and no action, so those rates leave them out."
+            ),
+        ]
+    if form_of_run(meta) == "none":
         out += [
             "",
             (
