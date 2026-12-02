@@ -135,6 +135,10 @@ tasks:
       PROVIDERS:
         sh: |
           {{if .PROVIDER}}echo {{.PROVIDER}}{{else}}python3 -c 'import json; print(" ".join(json.load(open("tests/evaluation/pairs.json"))["providers"]))'{{end}}
+    # A typo in NO_JUDGE, such as "ture", MUST NOT start a judged run.
+    preconditions: &no-judge-value
+      - sh: case "{{.NO_JUDGE}}" in ""|true|false) exit 0 ;; *) exit 1 ;; esac
+        msg: 'NO_JUDGE is "{{.NO_JUDGE}}". Give true, false, or no value'
     requires:
       vars: [PERPLEXITY_TOKEN]
     deps:
@@ -167,6 +171,7 @@ tasks:
         {{if .RULES_FILE}}--rules {{.RULES_FILE}}{{end}}
         {{if eq (.FRESH | default "false") "true"}}--fresh{{end}}
         {{if eq (.NO_JUDGE | default "false") "true"}}--no-judge{{end}}
+    preconditions: *no-judge-value
     requires:
       vars: [PERPLEXITY_TOKEN, PROVIDER, RUN]
     cmds:
@@ -188,6 +193,7 @@ tasks:
   eval:plan:
     desc: Check tests/evaluation/pairs.json, and print the calls and the cost estimate of task eval with the same arguments. It calls no API and needs no key
     vars: *eval-args
+    preconditions: *no-judge-value
     cmds:
       - python3 bin/run-evaluation.py --plan {{.ARGS}}
 

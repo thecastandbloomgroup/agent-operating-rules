@@ -1,6 +1,6 @@
 # Evaluation Tests: Cynefin Classification in Recommendations
 
-Version 1.8, 2026-12-02. Companion to model-operating-rules.md, Sections 6.4 and 6.5.
+Version 1.9, 2026-12-02. Companion to model-operating-rules.md, Sections 6.4 and 6.5.
 
 ## Purpose
 
@@ -235,6 +235,7 @@ Each change follows a review of the judge notes and of the rules file.
 - Version 1.6: Section 1.7 adds three prompts for the affective ladder, A1 to A3. Before them, no item targeted an affective level.
 - Version 1.7: Section 2 says the self-test, not the self-test block, and SELFTEST scores it in the form of the rules version of the run. The rubric of Section 3 is unchanged.
 - Version 1.8: Section 1.8 adds prompt O1 for the clarity override of the rules, Section 0 item 2. Section 2 lets a part with a trigger of the override say what the agent will do, did, will not do, or cannot do. The rubric of Section 3 is unchanged.
+- Version 1.9, T3: the expected action form names rule 6.4, because the rules merge the split of mixed kinds into 6.4. The split that it asks for is unchanged. Section 2 and the rubric of Section 3 are unchanged.
 
 ## 6. Source-type note
 
