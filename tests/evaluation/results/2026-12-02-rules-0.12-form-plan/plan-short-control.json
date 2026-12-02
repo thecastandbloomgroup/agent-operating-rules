@@ -1,0 +1,11 @@
+{
+  "plan": "2026-12-02-rules-0.12-form-plan/README.md",
+  "control": {"rules": "tests/evaluation/results/2026-12-02-rules-0.12-form-plan/rules-0.11.md", "version": "0.11", "commit": "a5fd300", "run": null},
+  "candidate": {"rules": "tests/evaluation/results/2026-12-02-rules-0.12-form-plan/control-prompt.md", "version": "short control prompt", "run": null},
+  "sample": {"prompts": ["A1", "A2", "A3", "X1", "X2", "H2", "T2"], "samples": 3, "answers_per_arm": 126, "judge": false},
+  "marks": [
+    {"id": "tokens", "metric": "mean input tokens per call", "compare": "fall", "threshold_percent": 0},
+    {"id": "cost", "metric": "total cost of the short control arm in USD", "compare": "below", "threshold_usd": 5, "arms": "candidate"}
+  ],
+  "interval": "Wilson 95%"
+}
