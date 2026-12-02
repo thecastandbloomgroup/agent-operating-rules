@@ -13,7 +13,7 @@ Each commit subject is a [Conventional Commit 1.0.0](https://www.conventionalcom
 
 ### Changed
 
-- The README is written for a new reader. Its first screen names the problem, shows the first part of a stored answer under the rules, and gives four steps to try them. New sections say what the rules change in an answer and who they are for. Others say when to use the rules and what they cost, what the evaluation runs have taught us, and where each file is. The reference sections stay below, with the same words. New unit tests read each number of the new sections against its source file. They also check that the example is a cut of its stored answer.
+- The README is written for a new reader. It names the problem, shows three cuts of a stored answer under the rules, and gives one section of steps to install, check and repair. The first three steps need no account. New sections say what the rules change, who they are for, and what the evaluation runs have taught us. Each fact is said one time. The table of dependencies moved to `docs/reference/tasks-and-ci.md`, and the version rules are left to the release guide. New unit tests read each number of the new sections against its source file. They also check that the example is cut from its stored answer.
 
 ## [0.12.0] - 2026-12-02
 

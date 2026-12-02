@@ -30,6 +30,26 @@
 
 The release files are `README.md`, `CHANGELOG.md`, `version.json`, `install.sh`, the folder `sources/`, `bin/deterministic-tests.py` and `tests/evaluation/evaluation-tests.md`. They keep their paths in the zip, so the script finds `sources/banned-words.txt`.
 
+## Dependencies
+
+The rules file has no dependency: paste it into a system prompt. Each other task needs the tools in its row. The checker scripts use only the Python standard library.
+
+| Task                 | Tool                                       | Version                     | Where the version is set |
+| -------------------- | ------------------------------------------ | --------------------------- | ------------------------ |
+| Test a response      | Python                                     | 3.10 or later; CI uses 3.12 | `.gitlab-ci.yml`         |
+| Run the checks of CI | Task                                       | 3.53.1 or later             | `.gitlab-ci.yml`         |
+| Run the checks of CI | uv, with `uvx`                             | 0.12.23 in CI               | `.gitlab-ci.yml`         |
+| Format and lint      | ruff                                       | 0.16.10                     | `Taskfile.yml`           |
+| Format and lint      | mdformat, with mdformat-gfm                | 1.0.0 and 1.0.0             | `Taskfile.yml`           |
+| Format and lint      | pymarkdownlnt                              | 0.9.40                      | `Taskfile.yml`           |
+| Run an evaluation    | a Perplexity API key in `PERPLEXITY_TOKEN` | not versioned               | Doppler or `pass`        |
+| Run an evaluation    | the Doppler CLI, or `pass`                 | any                         | your machine             |
+| Make a change        | `git`, and the GitLab CLI `glab`           | any                         | your machine             |
+
+The sandbox runs and the second-turn runs need nothing beyond `PERPLEXITY_TOKEN` and the Python of the first row. Their scripts import only the Python standard library. The file tools run in a temporary folder, and `check_file` calls `bin/deterministic-tests.py` with the same Python. So a sandbox run needs a clone of this repository, and no container or other package.
+
+`uvx` fetches each format and lint tool at its pinned version, so you install only Python, Task and uv. The first run needs a network connection.
+
 ## CI
 
 | Setting               | Value                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
