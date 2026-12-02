@@ -1,7 +1,8 @@
 """Score two run folders against the marks of a plan.json, with no judge and no API call.
 Usage: bin/score-arms.py PLAN_JSON [--control DIR] [--candidate DIR] [--out FILE]
 The run folders default to control.run and candidate.run of the plan. Each needs
-script-checks.csv (bin/script-checks.py) and calls.csv (bin/run-evaluation.py).
+calls.csv (bin/run-evaluation.py), script-checks.csv (bin/script-checks.py) for a
+mark of the script checks, and scores.csv for the mark judged-pass.
 It writes result.json (or FILE) and prints one line per mark. The format of the plan
 and the result is in docs/reference/plan-and-result.md. It exits 1 when a mark fails.
 """
@@ -39,13 +40,23 @@ def newcombe(a, b):
     return low, high
 
 
-def load_arm(run_dir):
+def read_csv(path, needed=True):
+    if not needed and not path.exists():
+        return []
+    with path.open() as f:
+        return list(csv.DictReader(f))
+
+
+def load_arm(run_dir, judged=False):
+    """The rows of script-checks.csv, the calls, and the judged rows of scores.csv.
+    A plan with only the mark judged-pass needs no script-checks.csv."""
     run_dir = Path(run_dir)
-    with (run_dir / "script-checks.csv").open() as f:
-        rows = list(csv.DictReader(f))
-    with (run_dir / "calls.csv").open() as f:
-        calls = list(csv.DictReader(f))
-    return {"dir": str(run_dir), "rows": rows, "calls": calls}
+    return {
+        "dir": str(run_dir),
+        "rows": read_csv(run_dir / "script-checks.csv", not judged),
+        "calls": read_csv(run_dir / "calls.csv"),
+        "scores": read_csv(run_dir / "scores.csv", judged),
+    }
 
 
 def passed(row, column):
@@ -95,6 +106,17 @@ def score_mark(mark, control, candidate):
             share(candidate["rows"], test),
         )
         ok = -rec["difference_points"] >= mark["threshold_points"]
+        return {**mark, "measures": [rec], "pass": ok}
+    if kind == "judged-pass":
+        # The pass of each judge on each answer, both judges together, as in
+        # the summary of a judged run.
+        test = lambda r: r["pass"] == "yes"
+        rec = rate_record(
+            "share of judgments that pass",
+            share(control["scores"], test),
+            share(candidate["scores"], test),
+        )
+        ok = abs(rec["difference_points"]) <= mark["threshold_points"]
         return {**mark, "measures": [rec], "pass": ok}
     if kind == "tokens":
         a, b = mean_input(control["calls"]), mean_input(candidate["calls"])
@@ -149,25 +171,32 @@ def main(argv):
             del args[i : i + 2]
     plan_path = Path(args[0])
     plan = json.loads(plan_path.read_text())
-    control = load_arm(opts.get("--control") or ROOT / plan["control"]["run"])
-    candidate = load_arm(opts.get("--candidate") or ROOT / plan["candidate"]["run"])
+    judged = any(m["id"] == "judged-pass" for m in plan["marks"])
+    arms = {}
+    for arm in ("control", "candidate"):
+        # A plan written before its run has no folder yet: its run is null.
+        if opts.get(f"--{arm}"):
+            run = Path(opts[f"--{arm}"])
+        elif plan[arm]["run"]:
+            run = ROOT / plan[arm]["run"]
+        else:
+            sys.exit(f"The plan names no {arm} run. Give it with --{arm} DIR.")
+        arms[arm] = load_arm(run, judged)
+    control, candidate = arms["control"], arms["candidate"]
     marks = [score_mark(m, control, candidate) for m in plan["marks"]]
+
+    def describe(arm):
+        rows = arm["rows"] or arm["scores"]
+        return {
+            "run": arm["dir"],
+            "answers": len(arm["rows"]),
+            "rules_version": rows[0]["rules_version"] if rows else None,
+        }
+
     result = {
         "plan": str(plan_path),
-        "control": {
-            "run": control["dir"],
-            "answers": len(control["rows"]),
-            "rules_version": control["rows"][0]["rules_version"]
-            if control["rows"]
-            else None,
-        },
-        "candidate": {
-            "run": candidate["dir"],
-            "answers": len(candidate["rows"]),
-            "rules_version": candidate["rows"][0]["rules_version"]
-            if candidate["rows"]
-            else None,
-        },
+        "control": describe(control),
+        "candidate": describe(candidate),
         "interval": "Wilson 95% per arm; Newcombe 95% for a difference",
         "marks": marks,
         "pass": all(m["pass"] for m in marks),

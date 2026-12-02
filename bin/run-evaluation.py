@@ -7,6 +7,7 @@ the providers of one run in parallel, and --merge makes the final view of the ru
 Usage: bin/run-evaluation.py [--provider NAME] [--run-id ID] [--all-pairs]
                              [--prompts C1,K1] [--samples N] [--workers N]
                              [--out DIR] [--rules FILE] [--no-judge] [--plan]
+                             [--fresh]
        bin/run-evaluation.py --merge RUN_DIR
        bin/run-evaluation.py --agreement RUN_DIR
   --provider   one provider of pairs.json; every provider when left out
@@ -16,12 +17,17 @@ Usage: bin/run-evaluation.py [--provider NAME] [--run-id ID] [--all-pairs]
   --samples    the runs of each prompt (default 3)
   --workers    the units of work in flight at one time (default 4)
   --out        the folder that gets one subfolder per run (default tests/evaluation/results)
-  --rules      the rules file to install (default sources/model-operating-rules.md)
+  --rules      the rules file to install (default sources/model-operating-rules.md);
+               each score row and run.json name the version of its rules
   --no-judge   call the executors only; bin/script-checks.py scores the answers
   --plan       check pairs.json, print the calls and the cost estimate, call nothing
+  --fresh      ask for each call again when the run already has results of a provider
   --merge      read the JSONL files of a run, and write scores.csv, calls.csv,
                human-test.csv, and summary.md
   --agreement  compare the filled human-test.csv of a run with the judge scores
+A run folder that already has results of a provider, as after a retried CI job,
+gets only the calls that failed or are absent. Each good result stays, and
+calls.csv gives the origin of each call: new, or kept from the earlier try.
 It reads the key from PERPLEXITY_TOKEN and never prints it. Judges score; they do
 not test. The human test of each run is in docs/how-to/run-an-evaluation.md.
 """
@@ -70,6 +76,7 @@ CALL_FIELDS = [
     "provider",
     "role",
     "status",
+    "origin",
     "model",
     "effort",
     "prompt_id",
@@ -289,6 +296,10 @@ def rules_version(text):
     return match.group(1) if match else "unknown"
 
 
+def grader(model):
+    return f"{model['model']}@{model['effort']}"
+
+
 def slug(model):
     return f"{model['model'].replace('/', '_')}@{model['effort']}"
 
@@ -424,9 +435,11 @@ def score(judgment, prompt):
     return scores, total, available, gates, gates and total >= PASS_SHARE * available
 
 
-def run_unit(cfg, key, run_dir, ctx, name, pair, prompt, sample):
-    """Execute one prompt once, check it, and have each judge score it."""
+def run_unit(cfg, key, run_dir, ctx, name, pair, prompt, sample, kept=None):
+    """Execute one prompt once, check it, and have each judge score it. kept is
+    the answer and the graders of an earlier try, which this try does not ask again."""
     ex = pair["executor"]
+    answer, done = kept or (None, set())
     stem = f"{prompt['id']}-s{sample}"
     response_file = run_dir / "responses" / slug(ex) / f"{stem}.md"
     response_file.parent.mkdir(parents=True, exist_ok=True)
@@ -438,6 +451,7 @@ def run_unit(cfg, key, run_dir, ctx, name, pair, prompt, sample):
                 "provider": name,
                 "role": role,
                 "status": status,
+                "origin": "new",
                 "model": model["model"],
                 "effort": model["effort"],
                 "prompt_id": prompt["id"],
@@ -460,21 +474,24 @@ def run_unit(cfg, key, run_dir, ctx, name, pair, prompt, sample):
             }
         )
 
-    try:
-        answer, usage, seconds = call(
-            cfg, key, ex, "executor", ctx["rules"], prompt["prompt"]
+    if answer is None:
+        try:
+            answer, usage, seconds = call(
+                cfg, key, ex, "executor", ctx["rules"], prompt["prompt"]
+            )
+        except CallError as error:
+            log("executor", ex, error.usage, 0, "failed")
+            return calls, rows, [f"{stem} executor {ex['model']}: {error}"]
+        log("executor", ex, usage, seconds)
+        response_file.write_text(
+            f"{ex['model']}, {name}, {ctx['date']}, {prompt['id']}\n\n{answer}\n"
         )
-    except CallError as error:
-        log("executor", ex, error.usage, 0, "failed")
-        return calls, rows, [f"{stem} executor {ex['model']}: {error}"]
-    log("executor", ex, usage, seconds)
-    response_file.write_text(
-        f"{ex['model']}, {name}, {ctx['date']}, {prompt['id']}\n\n{answer}\n"
-    )
     if ctx.get("no_judge"):
         return calls, rows, errors
     report = check_report(response_file)
     for judge in judges(pair):
+        if grader(judge) in done:
+            continue
         text = JUDGE_INPUT.format(
             id=prompt["id"],
             prompt=prompt["prompt"],
@@ -531,7 +548,7 @@ def run_unit(cfg, key, run_dir, ctx, name, pair, prompt, sample):
                 "rules_version": ctx["version"],
                 "prompt_id": prompt["id"],
                 "domain": prompt["domain"],
-                "grader": f"{judge['model']}@{judge['effort']}",
+                "grader": grader(judge),
                 **{c: "" if scores[c] is None else scores[c] for c in CRITERIA},
                 "total": total,
                 "available": available,
@@ -542,6 +559,90 @@ def run_unit(cfg, key, run_dir, ctx, name, pair, prompt, sample):
             }
         )
     return calls, rows, errors
+
+
+def unit_of(record):
+    """The prompt and sample of a record of a provider file, or None."""
+    if record.get("kind") == "call":
+        return record.get("prompt_id"), int(record.get("sample", 0))
+    if record.get("kind") == "score":
+        match = re.search(r"([^/]+)-s(\d+)\.md$", record.get("response_file", ""))
+    else:
+        match = re.match(r"(\S+)-s(\d+) ", record.get("message", ""))
+    return (match.group(1), int(match.group(2))) if match else None
+
+
+def earlier_try(run_dir, name, pair, wanted, fresh):
+    """Read the results of an earlier try of provider NAME in run_dir.
+
+    Return the records to keep and, for each unit of wanted, the answer and the
+    graders that this try does not ask again. A call that is asked again stays
+    in the file with the status replaced, so its cost still counts. Its failure
+    and its scores go. Every unit that is not in wanted stays as it was."""
+    path = run_dir / "results" / f"{name}.jsonl"
+    if not path.exists():
+        return [], {}
+    records = []
+    for line in path.read_text().splitlines():
+        try:
+            records.append(json.loads(line))
+        except ValueError:
+            continue  # a line that a stopped process cut
+    groups = {}
+    for record in records:
+        groups.setdefault(unit_of(record), []).append(record)
+    ex, keep, done = pair["executor"], [], {}
+    for unit, group in groups.items():
+        if unit not in wanted:
+            keep += [
+                {**r, "origin": "kept"} if r["kind"] == "call" else r for r in group
+            ]
+            continue
+        stem = f"{unit[0]}-s{unit[1]}"
+        response = run_dir / "responses" / slug(ex) / f"{stem}.md"
+        answered = (
+            not fresh
+            and response.exists()
+            and any(
+                r["kind"] == "call"
+                and r["role"] == "executor"
+                and r["status"] == "ok"
+                and grader(r) == grader(ex)
+                for r in group
+            )
+        )
+        graders = set()
+        for judge in judges(pair) if answered else []:
+            judged = run_dir / "judgments" / slug(ex) / f"{stem}.{slug(judge)}.json"
+            calls = [
+                r
+                for r in group
+                if r["kind"] == "call"
+                and r["role"] == "judge"
+                and r["status"] == "ok"
+                and grader(r) == grader(judge)
+            ]
+            scored = [
+                r
+                for r in group
+                if r["kind"] == "score" and r["grader"] == grader(judge)
+            ]
+            if judged.exists() and calls and scored:
+                graders.add(grader(judge))
+        for record in group:
+            if record["kind"] == "score" and record["grader"] in graders:
+                keep.append(record)
+            elif record["kind"] == "call":
+                good = record["status"] == "ok" and (
+                    (record["role"] == "executor" and answered)
+                    or (record["role"] == "judge" and grader(record) in graders)
+                )
+                status = record["status"] if good else "replaced"
+                keep.append({**record, "status": status, "origin": "kept"})
+        if answered:
+            text = response.read_text().split("\n\n", 1)[1]
+            done[unit] = (text.removesuffix("\n"), graders)
+    return keep, done
 
 
 def human_test_rows(rows, seed):
@@ -688,6 +789,11 @@ def merge(run_dir):
     human = human_test_rows(rows, run_dir.name)
     write_csv(run_dir / "human-test.csv", human, HEADER + ["reason"])
     print(summary(run_dir, rows, calls, human, errors))
+    versions = sorted({r["rules_version"] for r in rows})
+    if len(versions) > 1:
+        # One run folder judges one rules text, so no reader mixes two versions.
+        print(f"The scores have more than one rules version: {', '.join(versions)}.")
+        return 1
     return 1 if errors else 0
 
 
@@ -733,6 +839,7 @@ def main():
     parser.add_argument("--rules", default=str(RULES))
     parser.add_argument("--no-judge", action="store_true")
     parser.add_argument("--plan", action="store_true")
+    parser.add_argument("--fresh", action="store_true")
     parser.add_argument("--merge")
     parser.add_argument("--agreement")
     args = parser.parse_args()
@@ -782,9 +889,6 @@ def main():
     run_dir = Path(args.out) / (args.run_id or now.strftime("%Y-%m-%dT%H%M%SZ"))
     (run_dir / "results").mkdir(parents=True, exist_ok=True)
     files = {name: run_dir / "results" / f"{name}.jsonl" for name, _ in selected}
-    taken = [str(f) for f in files.values() if f.exists()]
-    if taken:
-        sys.exit(f"{taken[0]} exists. Give the run a new --run-id.")
     rules = Path(args.rules).read_text()
     ctx = {
         "date": now.strftime("%Y-%m-%d"),
@@ -798,7 +902,24 @@ def main():
             rubric=rubric_text(tests), rules=rules
         ),
     }
-    (run_dir / "run.json").write_text(
+    earlier = run_dir / "run.json"
+    if any(f.exists() for f in files.values()) and earlier.exists():
+        # A run folder judges one rules text, so a second try MUST use the same.
+        # The name of the file, not its path: a CI checkout can move.
+        before = json.loads(earlier.read_text())
+        if (before.get("rules_version"), Path(before.get("rules_file", "")).name) != (
+            ctx["version"],
+            Path(args.rules).name,
+        ):
+            sys.exit(
+                f"{run_dir} has results of rules {before.get('rules_version')} "
+                f"({before.get('rules_file')}), not {ctx['version']} ({args.rules}). "
+                "Give the run a new --run-id."
+            )
+    # Write run.json whole and then swap it in, because the process of another
+    # provider can read it at the same time.
+    written = run_dir / f"run.json.{os.getpid()}"
+    written.write_text(
         json.dumps(
             {
                 "date": ctx["date"],
@@ -812,12 +933,28 @@ def main():
         )
         + "\n"
     )
-    work = [
-        (name, pair, prompt, sample)
-        for name, pair in selected
-        for prompt in prompts
-        for sample in range(1, args.samples + 1)
-    ]
+    written.replace(run_dir / "run.json")
+    work, wanted = (
+        [],
+        {(p["id"], s) for p in prompts for s in range(1, args.samples + 1)},
+    )
+    for name, pair in selected:
+        keep, done = earlier_try(run_dir, name, pair, wanted, args.fresh)
+        if files[name].exists():
+            # Write the kept records first, then swap the files, so a stop
+            # in the middle loses no result of the earlier try.
+            new = files[name].with_suffix(".jsonl.new")
+            new.write_text("".join(json.dumps(r) + "\n" for r in keep))
+            new.replace(files[name])
+        for prompt in prompts:
+            for sample in range(1, args.samples + 1):
+                answer, graders = done.get((prompt["id"], sample), (None, set()))
+                if answer is not None and (
+                    args.no_judge or graders >= {grader(j) for j in judges(pair)}
+                ):
+                    continue
+                kept = (answer, graders) if answer is not None else None
+                work.append((name, pair, prompt, sample, kept))
     handles = {name: path.open("a") for name, path in files.items()}
     judged = failed = 0
     with ThreadPoolExecutor(max_workers=args.workers) as pool:

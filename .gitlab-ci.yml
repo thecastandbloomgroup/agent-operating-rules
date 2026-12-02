@@ -118,6 +118,9 @@ package:
 # Each job of the matrix runs one provider at the same time as the others, and
 # writes tests/evaluation/results/pipeline-ID/results/PROVIDER.jsonl. The job evaluate:report
 # merges the JSONL files of the pipeline into the final view of the run.
+# RULES_FILE installs another rules file, such as the 0.10 control. Set it when
+# you run a new pipeline, so that one pipeline judges one rules text. FRESH=true
+# asks again for each call of a retried job.
 evaluate:
   stage: evaluate
   rules:
@@ -132,10 +135,20 @@ evaluate:
   interruptible: false
   timeout: 2h
   dependencies: []
+  # A retry of this job gets the results of its earlier try from this cache,
+  # one key for each pipeline and provider. So it asks only for the failed and
+  # absent calls. The cache is saved also when the job fails.
+  cache:
+    - *task-cache
+    - key: eval-$CI_PIPELINE_ID-$PROVIDER
+      paths: [tests/evaluation/results/pipeline-*/]
+      when: always
   variables:
     SAMPLES: "3"
     PROMPTS: ""
     ALL_PAIRS: "false"
+    RULES_FILE: ""
+    FRESH: "false"
   before_script:
     - *install-task
     # The Doppler CLI from its signed Alpine repository. The checksum of the
@@ -145,7 +158,7 @@ evaluate:
     - echo https://packages.doppler.com/public/cli/alpine/any-version/main >> /etc/apk/repositories
     - apk add --no-cache doppler
   script:
-    - doppler run --only-secrets PERPLEXITY_TOKEN -- task eval:provider PROVIDER="$PROVIDER" RUN="pipeline-$CI_PIPELINE_ID" SAMPLES="$SAMPLES" PROMPTS="$PROMPTS" ALL_PAIRS="$ALL_PAIRS"
+    - doppler run --only-secrets PERPLEXITY_TOKEN -- task eval:provider PROVIDER="$PROVIDER" RUN="pipeline-$CI_PIPELINE_ID" SAMPLES="$SAMPLES" PROMPTS="$PROMPTS" ALL_PAIRS="$ALL_PAIRS" RULES_FILE="$RULES_FILE" FRESH="$FRESH"
   artifacts:
     when: always
     paths: [tests/evaluation/results/]

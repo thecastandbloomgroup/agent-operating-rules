@@ -1,0 +1,10 @@
+{
+  "plan": "2026-12-02-rules-0.10-control-plan.md",
+  "control": {"rules": "tests/evaluation/results/2026-12-02-rules-0.10-control-plan/rules-0.10.md", "tag": "v0.10.0", "run": null},
+  "candidate": {"rules": "sources/model-operating-rules.md", "version": "0.11.0", "commit": "a5fd300", "run": null},
+  "sample": {"prompts": "all 16 of evaluation-tests.md Section 1", "samples": 3, "answers_per_arm": 288, "judge": true},
+  "marks": [
+    {"id": "judged-pass", "metric": "share of judgments that pass, both judges of each answer", "compare": "within", "threshold_points": 10}
+  ],
+  "interval": "Wilson 95% per arm; Newcombe 95% for a difference"
+}
