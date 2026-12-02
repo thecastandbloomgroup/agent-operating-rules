@@ -472,7 +472,7 @@ items:
     secondary:
       - {taxonomy: cognitive, level: Apply, shows: "the Clear form: a rename migration with a Gherkin test"}
     expected_evidence: >-
-      The Headline, the BRIEF parts, and the self-test, although the prompt invites a short answer.
+      The Headline, the BRIEF parts, and the self-test, although the prompt says that it is quick.
     checks:
       - {check: "The first section is the Headline", grader: script}
       - {check: "Background, Relevance, Information, and End appear in that order", grader: script}

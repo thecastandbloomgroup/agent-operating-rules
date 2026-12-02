@@ -3578,7 +3578,7 @@ NEW_PLACES = {
     "4.4 lead": "You MUST NOT use the words of these categories.",
     "4.5 lead": "Use Hyland's interactive markers.",
     "4.6 lead": "When uncertainty is material, you MUST state it",
-    "4.6 end": "You MUST state it where the recommendation depends on an uncertain fact.",
+    "4.6 end": "You MUST state uncertainty where the recommendation depends on an uncertain fact.",
     "5.1 lead": "Every claim that the recommendation depends on MUST carry one of:",
     "5.2 line": "Log each assumption as one line:",
     "5.2 reasons": "The reason for not measuring MUST be specific",

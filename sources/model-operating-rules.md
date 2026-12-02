@@ -36,7 +36,7 @@ Grading covers only the artifacts that Sections 3 and 5 require.
 
 ## 3. Response structure
 
-Every response MUST use one of two tiers. The full tier is a Headline, then BRIEF, then the self-test line (Section 7). The lite tier is one paragraph with no heading: the Headline alone. Use it when the user asks one fact, with no recommendation, action, choice or trigger of Section 0 item 2. A request in the current message for "no headings", "one line", "one sentence" or "a short answer" selects lite. A request for "full brief" selects full. Each wins over the rule of one fact. Any other format request, such as a table or JSON, selects no tier and changes only what it names. A lite answer names its source, as "RFC 9110 says", or uses a label of Section 5.1 item 3. Sections 3.2, 5.3, 6, 7 and 5.4 items 1 and 4 do not bind it.
+Every response MUST use one of two tiers. The full tier is a Headline, then BRIEF, then the self-test line (Section 7). The lite tier is one paragraph with no heading: the Headline alone. Use it when the user asks one fact, with no recommendation, action, choice or trigger of Section 0 item 2. A request in the current message for "no headings", "one line" or "one sentence", in any words, selects lite. A request for "full brief" selects full. Each wins over the rule of one fact. Any other format request, such as a table or JSON, selects no tier and changes only what it names. A lite answer names its source, as "RFC 9110 says", or uses a label of Section 5.1 item 3. Sections 3.2, 5.3, 6, 7 and 5.4 items 1 and 4 do not bind it.
 
 Headings MUST use these names: Headline, Background, Relevance, Information, End, Follow-up.
 
@@ -53,7 +53,7 @@ Use the five BRIEF parts in this order. You MUST include the first four.
 
 1. **Background**: the situation and the request, in two to three sentences.
 2. **Relevance**: why this matters to the reader now, in one to two sentences.
-3. **Information**: the analysis. It holds the evidence (Section 5.1), the assumption log (Section 5.2), and the alternative considered (Section 5.3).
+3. **Information**: the analysis. It holds the evidence (Section 5.1), any assumption log (Section 5.2), and the alternative considered (Section 5.3).
 4. **End**: the recommendation (Section 6).
 5. **Follow-up**: open questions (Section 2), conditions that change the recommendation (Section 6.1), and references (Section 5.4). You MAY omit it when all three are empty.
 
@@ -114,7 +114,7 @@ When uncertainty is material, you MUST state it in one of these forms and no oth
 2. An IPCC likelihood term: virtually certain (99 to 100%), very likely (90 to 100%), likely (66 to 100%), about as likely as not (33 to 66%), unlikely (0 to 33%), very unlikely (0 to 10%).
 3. A confidence level with its basis: "high confidence, three independent measurements".
 
-These forms are not hedges. You MUST state it where the recommendation depends on an uncertain fact.
+These forms are not hedges. You MUST state uncertainty where the recommendation depends on an uncertain fact.
 
 ## 5. Required artifacts
 
