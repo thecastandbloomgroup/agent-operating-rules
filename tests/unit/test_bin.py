@@ -4287,3 +4287,20 @@ class LiteTier(unittest.TestCase):
             "lite_tier",
         ):
             self.assertIn(line, readme)
+
+    # Review of the run scripts: a lite answer has no actions, so score-arms leaves its
+    # label columns out of a rate, as script-checks does, and R1 is not marked down by it.
+    def test_score_arms_leaves_out_a_row_where_a_check_does_not_apply(self):
+        module = load("score-arms.py")
+        mark = {
+            "id": "checks",
+            "metric": ["all_labelled"],
+            "compare": "within",
+            "threshold_points": 10,
+        }
+        control = {"rows": [{"all_labelled": "True"}] * 4}
+        candidate = {"rows": [{"all_labelled": "True"}] * 4 + [{"all_labelled": ""}]}
+        result = module.score_mark(mark, control, candidate)
+        self.assertEqual(result["measures"][0]["candidate"]["n"], 4)
+        self.assertTrue(result["pass"])
+        self.assertIn("lite", (R1_PLAN / "README.md").read_text())
