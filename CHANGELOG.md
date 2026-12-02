@@ -13,6 +13,8 @@ Each commit subject is a [Conventional Commit 1.0.0](https://www.conventionalcom
 
 ### Added
 
+- `run.json` of a run of `bin/run-evaluation.py` names `selftest_form`, read from Section 7 of the rules text of the run, and `tests_version`, the version of `evaluation-tests.md`. A rules text with no Self-test section has the form `none`. Then the script checks score no self-test, STRUCTURE leaves it out, and Evaluate has no trial. The table of `bin/script-checks.py` says so. Stored runs without the two fields stay valid.
+
 - `bin/deterministic-tests.py` counts the questions, the assumptions and the actions in End of a response, as `questions`, `assumptions` and `actions`, beside `ref_entries`. With `--check`, a response with more than three questions (2.2) or with fewer than three or more than five actions (6.1) fails. A file with no End heading is not a response, so no page of the documentation fails on these counts.
 
 - A platform notice. The rules are supported only in the Perplexity Agent API for now. Chat apps, other provider APIs and agent harnesses are untested and unsupported. The README, the header of the rules file, the install page and the output of `install.sh` say so. The installer prints the notice for each target. The version line of the rules file still starts with `Version 0.11,`, so the installer reads the version as before.
@@ -25,7 +27,9 @@ Each commit subject is a [Conventional Commit 1.0.0](https://www.conventionalcom
 
 ### Changed
 
-- **Breaking:** the self-test is one line with no count: `Self-test: assumptions logged yes, evidence yes, ...`, with ten yes/no fields. Each field names its rule in Section 7. The checker counts what the model counted before: questions, assumptions, references and actions. Section 3.3 is merged into the lead of Section 3 and into Section 7. No other file names Section 3.3. The script `bin/script-checks.py` scores each answer by the self-test form of the rules version of its run: up to 0.10, 0.11, or from 0.12. So no stored result changes: 4,574 stored answers keep each score. The rate "self-test counts right" is now "self-test right".
+- The evaluation tests are version 1.7. Section 2, which the judges get, says the self-test, not the self-test block. So a judged run after this change uses a changed judge text.
+
+- **Breaking:** the self-test is one line with no count: `Self-test: assumptions logged yes, evidence yes, ...`, with ten yes/no fields. Each field names its rule in Section 7. The checker counts what the model counted before: questions, assumptions, references and actions. Section 3.3 is merged into the lead of Section 3 and into Section 7. No other file names Section 3.3. The script `bin/script-checks.py` scores each answer by the self-test form that `run.json` of its run records. A stored run with no recorded form gets the form of its rules version: up to 0.10, 0.11, or from 0.12. So no stored result changes: 4,574 stored answers keep each score. A version text that is no version, such as `unknown`, stops the script with an error. The rate "self-test counts right" is now "self-test right".
 
 - The README says what the evaluation page and the code say. The section on the test harness keeps one harness, the Perplexity Agent API. It describes three setups with their scripts: a single call, a sandbox run, and a run with a second turn. A sandbox run has four file tools and up to 12 API steps. The section gives the rules versions that each result covers. The blanket sentences on no tools and no earlier messages are gone. The section Dependencies says what the sandbox runs need. The new section Cost notes gives the size of the rules file and of the tool schemas. The Documentation section links the evaluation page.
 

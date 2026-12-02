@@ -70,7 +70,7 @@ The scripts of `bin/` have unit tests in `tests/unit/`, which run with `unittest
 
 The rules file is a fixed input cost. These numbers use one token per 4 characters, so a provider counts differently by about 10%:
 
-- The rules file is about 4,100 tokens (16,437 bytes). Every request sends it as input, and a sandbox run sends it again at each API step.
+- The rules file is about 4,100 tokens (16,476 bytes). Every request sends it as input, and a sandbox run sends it again at each API step.
 - A measured run had 126 answers for each arm. Each call sent 4,517 input tokens with the text of rules 0.11, against 5,726 with rules 0.10 ([form results](tests/evaluation/results/2026-11-18-rule-cuts-form-results.md)). That count includes the prompt.
 - The four file tools add about 274 tokens of tool schemas to each step of a sandbox run. That is the JSON of `TOOLS` in `bin/tool-sandbox.py`, 1,095 characters.
 - A second turn sends the first prompt and the first answer again, so its input is about twice that of a first turn.
