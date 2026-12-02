@@ -11,6 +11,10 @@ Each commit subject is a [Conventional Commit 1.0.0](https://www.conventionalcom
 
 ## [Unreleased]
 
+### Fixed
+
+- `bin/run-evaluation.py` asks a judge again when its judgment fails the check, for example a score of 3. The limit of tries and the wait are the same as for a provider error. Anthropic cannot take the range of a score in the schema. So 2 of 864 calls failed with no second try, and `evaluate:report` exited with 1. A call that fails its last try is still a failed call. Each try counts in the tokens and the cost of the call. The new column `tries` of `calls.csv` gives the number of tries.
+
 ## [0.11.0] - 2026-11-30
 
 ### Changed

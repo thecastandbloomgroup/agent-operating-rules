@@ -25,6 +25,8 @@ The task prints each call and an estimate of the cost. It calls no API. Each rea
 
 Each provider runs in its own process, at the same time as the others. Each process adds its results to `tests/evaluation/results/<run>/results/<provider>.jsonl` as soon as it has them. Each line of the file is one score, one call or one failed call. A failed call is a line of the file, so it does not stop the other providers.
 
+Anthropic cannot take the range of a score in the schema. So a judge can return a score outside 0, 1, 2 or null, or leave out a criterion. The runner then asks the judge again, up to 6 tries with the same wait as for a provider error. The call is failed only when the last try also fails, and its message is the fault of that try. An executor is not asked again for this reason. The tokens and the cost of each try count in the call, and the column `tries` of `calls.csv` gives the number of tries.
+
 Each call runs in the background mode of the Agent API. The API answers at once with an ID, and the runner asks for the result every 5 seconds until the call ends. So no connection stays open while a model reasons.
 
 When the providers end, `task eval:merge` reads all the JSONL files of the run. It writes the final view: `summary.md`, `scores.csv`, `calls.csv` and `human-test.csv`. The merge calls no API, so you can run it again at any time.
@@ -103,15 +105,15 @@ If you start one more provider job later, start `evaluate:report` again. A pipel
 
 Each run makes one folder in `tests/evaluation/results/`:
 
-| File             | Content                                                                      |
-| ---------------- | ---------------------------------------------------------------------------- |
-| `results/`       | One JSONL file for each provider: each score, call and failed call           |
-| `summary.md`     | Pass count, mean score, lowest criterion, and the tokens and cost of a model |
-| `scores.csv`     | One row for each answer and judge, in the columns of `evaluation-scores.csv` |
-| `calls.csv`      | Provider, status, model, effort, tokens with cache, cost and time of a call  |
-| `human-test.csv` | The answers that you must score                                              |
-| `responses/`     | The answers, one file for each prompt and sample                             |
-| `judgments/`     | The JSON of each judge, with the evidence for each score                     |
+| File             | Content                                                                            |
+| ---------------- | ---------------------------------------------------------------------------------- |
+| `results/`       | One JSONL file for each provider: each score, call and failed call                 |
+| `summary.md`     | Pass count, mean score, lowest criterion, and the tokens and cost of a model       |
+| `scores.csv`     | One row for each answer and judge, in the columns of `evaluation-scores.csv`       |
+| `calls.csv`      | Provider, status, model, effort, tokens with cache, cost, time and tries of a call |
+| `human-test.csv` | The answers that you must score                                                    |
+| `responses/`     | The answers, one file for each prompt and sample                                   |
+| `judgments/`     | The JSON of each judge, with the evidence for each score                           |
 
 ## Do the human test
 
