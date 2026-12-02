@@ -1655,6 +1655,10 @@ class ReadmeHarnesses(unittest.TestCase):
         self.assertAlmostEqual(said, size / 4, delta=size / 4 * 0.03)
         self.assertNotIn("3,950", self.cost)
         self.assertNotIn("rules file is about 5,000 tokens", self.page)
+        # Review of change-request 114, low: the install page gives the same size.
+        install = (ROOT / "docs/how-to/install-the-rules.md").read_text()
+        said = number_after(install, r"about ([\d,]+) tokens of input")
+        self.assertAlmostEqual(said, size / 4, delta=size / 4 * 0.03)
 
 
 SECOND = load("second-turn.py")
@@ -3370,13 +3374,16 @@ class ClarityOverride(unittest.TestCase):
                 self.assertIn(word, trigger)
 
     # Invariant 2: what it suspends, by number, and a visible part for each trigger.
-    def test_the_override_suspends_only_section_4_4_item_5_for_an_action_sentence(self):
+    # Review M1: an action of the agent is permitted against 4.4 items 3 and 5; stance stays banned.
+    def test_the_override_permits_an_action_sentence_against_4_4_items_3_and_5(self):
         item = self.item()
         self.assertEqual(
-            re.findall(r"Section 4\.\d item \d", item), ["Section 4.4 item 5"]
+            re.findall(r"Section 4\.\d items? [\d and]+\d", item),
+            ["Section 4.4 items 3 and 5"],
         )
-        self.assertIn("what you will do, did, or cannot do", item)
-        self.assertIn('"I think" stays banned', item)
+        self.assertIn("what you will do, did, will not do, or cannot do", item)
+        self.assertIn("Stance, care and opinion stay banned", item)
+        self.assertIn('"I think"', item)
         self.assertIn(
             "no other rule of Section 4, and no rule of another section", item
         )
@@ -3393,13 +3400,22 @@ class ClarityOverride(unittest.TestCase):
                 )
 
     # Invariant 3: file text follows Section 4, and Sections 3 and 7 apply only to the response.
-    def test_persisted_text_follows_section_4_and_not_sections_3_and_7(self):
+    # Review M2: persisted text follows its file and project first, and Section 4 only in its prose.
+    def test_persisted_text_follows_its_file_first_and_section_4_only_in_prose(self):
         item = self.item()
+        first = item.split("\n", 1)[0]
+        self.assertIn("the response", first)
+        self.assertIn("persisted text", first)
         self.assertIn(
-            "Persisted text follows Section 4 and the format of its file.", item
+            "Persisted text follows first the format and conventions of its file and project.",
+            item,
         )
-        self.assertIn("Sections 3 and 7 apply only to the response", item)
-        self.assertIn("no Headline, BRIEF or self-test line", item)
+        self.assertIn(
+            "apply only to the prose of persisted text that a person reads", item
+        )
+        self.assertIn("the convention of the project wins", item)
+        self.assertIn("Sections 3 and 7 never apply to persisted text.", item)
+        self.assertNotIn("Persisted text follows Section 4", item)
 
     # Invariant 4: the rule budget. 71 at 0.11, 70 after the merge of 3.3 into 7.
     def test_the_rule_count_by_the_plan_method_stays_at_71(self):
@@ -3414,17 +3430,8 @@ class ClarityOverride(unittest.TestCase):
         )
         self.assertIn("has a verb", item)
 
-    # Invariant 6: the checker bans no wording that the override permits, so it does not change.
-    def test_the_checker_passes_an_action_sentence_and_still_fails_an_opinion_form(
-        self,
-    ):
-        code, report = DeterministicTests.report(
-            self, "I will delete the branch. I cannot restore it.\n"
-        )
-        self.assertEqual((code, report["failures"]), (0, []))
-        code, report = DeterministicTests.report(self, "I think the branch is old.\n")
-        self.assertIn("banned words (4.2.3, 4.2.6, 4.4)", report["failures"])
-
+    # Invariant 6: the checker bans no action sentence of the agent, with or without a trigger,
+    # so no sentence can fail on main and pass here, and the checker does not change (review M1).
     def test_the_reference_page_says_a_judge_grades_the_override(self):
         page = (ROOT / "docs/reference/deterministic-tests.md").read_text()
         part = page.split("## Clarity override", 1)[1].split("\n## ", 1)[0]
@@ -3472,3 +3479,10 @@ class ClarityOverride(unittest.TestCase):
         self.assertRegex(unreleased, r"clarity override[^\n]*Section 0")
         self.assertEqual(json.loads((ROOT / "version.json").read_text())["minor"], 11)
         self.assertIn("\nVersion 0.11, ", RULES_PATH.read_text())
+
+    # Review, low: a full run that includes O1 writes true tables.
+    def test_the_tables_of_a_run_place_o1_at_its_level(self):
+        record = load("record-evaluation.py")
+        self.assertEqual(record.ORDER[-1], "O1")
+        self.assertEqual(record.DOMAIN["O1"], "Clear (Organization)")
+        self.assertEqual(load("ladder-scores.py").AFFECTIVE["O1"], "Organization")

@@ -1,6 +1,6 @@
 # How to install the rules
 
-This page says how to install `sources/model-operating-rules.md` as the system prompt of a model. The rules are supported only in the Perplexity Agent API for now. Chat apps, other provider APIs and agent harnesses are untested and unsupported. So every target below except that API is an install at your own risk. The rules file has no dependency, so the install is a paste or one pointer file. The [cost page](../explanation/cost.md) gives the price: about 4,000 tokens of input on every request.
+This page says how to install `sources/model-operating-rules.md` as the system prompt of a model. The rules are supported only in the Perplexity Agent API for now. Chat apps, other provider APIs and agent harnesses are untested and unsupported. So every target below except that API is an install at your own risk. The rules file has no dependency, so the install is a paste or one pointer file. The [cost page](../explanation/cost.md) gives the price: about 4,500 tokens of input on every request.
 
 ## The two install forms
 
