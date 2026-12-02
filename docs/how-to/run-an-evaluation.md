@@ -29,6 +29,10 @@ Anthropic cannot take the range of a score in the schema. So a judge can return 
 
 Each call runs in the background mode of the Agent API. The API answers at once with an ID, and the runner asks for the result every 5 seconds until the call ends. So no connection stays open while a model reasons.
 
+A run folder can already hold the JSONL file of a provider, for example after a retried job. Then the runner asks only for the calls that failed or are absent. It keeps each good answer, judgment and score, and it does not ask for them again. A call that it asks for again stays in the file with the status `replaced`, so its cost still counts. Use `FRESH=true`, or `--fresh`, to ask for each call again. The column `origin` of `calls.csv` gives `new` for a call of this try and `kept` for a call of an earlier try.
+
+The runner refuses a second try with another rules file, because one run folder judges one rules text.
+
 When the providers end, `task eval:merge` reads all the JSONL files of the run. It writes the final view: `summary.md`, `scores.csv`, `calls.csv` and `human-test.csv`. The merge calls no API, so you can run it again at any time.
 
 ## Run on your machine
@@ -49,7 +53,7 @@ The key is in `pass` as `perplexity-token`, or in Doppler.
 
 With Doppler, start each command with `doppler run --only-secrets PERPLEXITY_TOKEN --` in place of the `PERPLEXITY_TOKEN=` part.
 
-Use `PROVIDER=anthropic` to run one provider, and `PROMPTS=C1,K1` to send fewer prompts. Use `SAMPLES=1` to send each prompt one time, and `ALL_PAIRS=true` to add the pairs that are not main. `RUN=<name>` names the run folder. Without it, the folder name is the UTC time.
+Use `PROVIDER=anthropic` to run one provider, and `PROMPTS=C1,K1` to send fewer prompts. Use `SAMPLES=1` to send each prompt one time, and `ALL_PAIRS=true` to add the pairs that are not main. `RUN=<name>` names the run folder. Without it, the folder name is the UTC time. Run the same command again with the same `RUN` to ask only for the failed and absent calls.
 
 To merge a run again, for example after you remove a JSONL file:
 
@@ -99,21 +103,59 @@ Add `--work tests/evaluation/results/2026-11-05-human-marking` to measure fit to
 3. When the provider jobs end, start the job `evaluate:report` in the stage **report**. It merges the JSONL files of all the provider jobs of the pipeline.
 4. Download the artifact of `evaluate:report`. It holds the final view in `tests/evaluation/results/pipeline-<ID>/` for 3 months.
 
+When a provider job ends with failed calls, select **Retry** on that job. The retry gets the results of its earlier try from the cache of the job, so it asks only for the failed and absent calls. To ask for each call again, retry with the job variable `FRESH` set to `true`. Then start `evaluate:report` again.
+
+`evaluate:report` fails when one call of the run failed, or when the scores have more than one rules version. It still writes the final view, so you can read the run. A green report means that each call has a result.
+
 If you start one more provider job later, start `evaluate:report` again. A pipeline schedule on `main` runs all six provider jobs, then the report. A full run of all six providers costs about 95 USD, so add a schedule only when you plan to read each run.
+
+## Run the judged control of rules 0.10
+
+The control answers one question: did the cut from rules 0.10 to 0.11.0 make the answers worse, by the judges? It uses the same executors, prompts, judges and judge prompts as the runs of 0.11.0. Only the rules text differs. The judge prompt holds the rules text that the executor had, so it differs only there.
+
+The rules text of the control is `tests/evaluation/results/2026-12-02-rules-0.10-control-plan/rules-0.10.md`. It is `sources/model-operating-rules.md` at tag `v0.10.0` (commit `cf44c70`), byte for byte. Its version line says 0.10, so each row of `scores.csv` and `run.json` names rules version `0.10`.
+
+1. See the cost first. A full judged run of 0.11.0 cost 67.75 to 73.04 USD. The longer text of 0.10 adds input tokens to each call.
+
+   ```sh
+   task eval:plan RULES_FILE=tests/evaluation/results/2026-12-02-rules-0.10-control-plan/rules-0.10.md
+   ```
+
+2. In GitLab, open **Build**, then **Pipelines**, and select **Run pipeline** on `main`. Add the variable `RULES_FILE` with the path above, and select **Run pipeline**. So the control gets its own pipeline, and its results go to `tests/evaluation/results/pipeline-<ID>/`, apart from each run of the present rules.
+
+3. In that pipeline, start the six provider jobs of the stage **evaluate**. Retry a job that ends with failed calls. When all six end, start `evaluate:report`.
+
+4. Download the artifact of `evaluate:report` into `tests/evaluation/results/`. Check that `run.json` and the column `rules_version` of `scores.csv` say `0.10`.
+
+5. Download the artifacts of `evaluate:report` of the two runs of 0.11.0, pipelines 3138311349 and 3140776524, in the same way.
+
+6. Compare the pass rate of the control with each run of 0.11.0:
+
+   ```sh
+   plan=tests/evaluation/results/2026-12-02-rules-0.10-control-plan/plan.json
+   control=tests/evaluation/results/pipeline-<ID>
+   for run in 3138311349 3140776524; do
+     python3 bin/score-arms.py "$plan" --control "$control" \
+       --candidate "tests/evaluation/results/pipeline-$run" \
+       --out "tests/evaluation/results/2026-12-02-rules-0.10-control-$run.json"
+   done
+   ```
+
+Each result file gives the pass rate of each arm with its 95% interval, and the difference in points with its 95% interval. A negative difference means that 0.11.0 passes less often than 0.10. The mark `judged-pass` passes when the difference stays within 10 points. Two runs of the same rules differed by 2.8 to 3.8 points over all pairs, so a difference inside that band is noise. In pipeline 3140776524, the openai job ran a second time on 2 December. So its openai answers are one day newer than its other answers.
 
 ## Read a run
 
 Each run makes one folder in `tests/evaluation/results/`:
 
-| File             | Content                                                                            |
-| ---------------- | ---------------------------------------------------------------------------------- |
-| `results/`       | One JSONL file for each provider: each score, call and failed call                 |
-| `summary.md`     | Pass count, mean score, lowest criterion, and the tokens and cost of a model       |
-| `scores.csv`     | One row for each answer and judge, in the columns of `evaluation-scores.csv`       |
-| `calls.csv`      | Provider, status, model, effort, tokens with cache, cost, time and tries of a call |
-| `human-test.csv` | The answers that you must score                                                    |
-| `responses/`     | The answers, one file for each prompt and sample                                   |
-| `judgments/`     | The JSON of each judge, with the evidence for each score                           |
+| File             | Content                                                                                    |
+| ---------------- | ------------------------------------------------------------------------------------------ |
+| `results/`       | One JSONL file for each provider: each score, call and failed call                         |
+| `summary.md`     | Pass count, mean score, lowest criterion, and the tokens and cost of a model               |
+| `scores.csv`     | One row for each answer and judge, in the columns of `evaluation-scores.csv`               |
+| `calls.csv`      | Provider, status, origin, model, effort, tokens with cache, cost, time and tries of a call |
+| `human-test.csv` | The answers that you must score                                                            |
+| `responses/`     | The answers, one file for each prompt and sample                                           |
+| `judgments/`     | The JSON of each judge, with the evidence for each score                                   |
 
 ## Do the human test
 

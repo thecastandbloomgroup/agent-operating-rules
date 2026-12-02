@@ -11,6 +11,17 @@ Each commit subject is a [Conventional Commit 1.0.0](https://www.conventionalcom
 
 ## [Unreleased]
 
+### Added
+
+- A judged control of rules 0.10. `RULES_FILE` of `task eval`, `task eval:provider` and the evaluate job of CI installs another rules file. The file `tests/evaluation/results/2026-12-02-rules-0.10-control-plan/rules-0.10.md` is the rules text of tag `v0.10.0`. Each row of the control names rules version 0.10. With no `RULES_FILE`, a run sends the same calls as before.
+- `bin/score-arms.py` has the mark `judged-pass`. It compares the share of judgments that pass in `scores.csv` of two runs, with a 95% interval. The plan of the 0.10 control uses it.
+- `bin/run-evaluation.py --fresh`, and `FRESH=true` of the tasks and the evaluate job, ask again for each call of a run that has results.
+
+### Changed
+
+- A second try of a provider in a run folder asks only for the calls that failed or are absent, and keeps each good result. Before, the runner refused the folder. A retried evaluate job gets its earlier results from a cache of the job. On 2 December, the retry of openai sent 48 new answers where 9 had failed. A call that is asked again stays in the file with the status `replaced`, so its cost counts. The new column `origin` of `calls.csv` gives `new` or `kept`.
+- `bin/run-evaluation.py --merge` exits with 1 when the scores of a run folder have more than one rules version. A second try with another rules file is refused.
+
 ### Fixed
 
 - `bin/run-evaluation.py` asks a judge again when its judgment fails the check, for example a score of 3. The limit of tries and the wait are the same as for a provider error. Anthropic cannot take the range of a score in the schema. So 2 of 864 calls failed with no second try, and `evaluate:report` exited with 1. A call that fails its last try is still a failed call. Each try counts in the tokens and the cost of the call. The new column `tries` of `calls.csv` gives the number of tries.
