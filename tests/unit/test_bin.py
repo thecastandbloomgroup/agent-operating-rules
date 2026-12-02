@@ -3903,10 +3903,11 @@ class Shrink(unittest.TestCase):
         self.assertEqual(code, 0)
 
 
-LITE_ANSWER = """## Headline
-
-HTTPS uses TCP port 443 by default, per RFC 9110, Section 4.2.2. A server can listen on another port. Then the URL names that port.
-"""
+# The expected answer of L1: one paragraph with no heading, and its source by name.
+LITE_ANSWER = (
+    "RFC 9110 says that HTTPS uses TCP port 443 by default. A server can listen on "
+    "another port. Then the URL names that port.\n"
+)
 LITE_PLAIN = (
     "Yes, turn on gzip for the JSON responses [judgment]. JSON text of 400 KB "
     "shrinks to a small part of its size. The client sends Accept-Encoding, so "
@@ -3950,15 +3951,24 @@ class LiteTier(unittest.TestCase):
             "The full tier is a Headline, then BRIEF, then the self-test line (Section 7).",
             three,
         )
-        self.assertIn("The lite tier is the Headline heading and one paragraph", three)
+        # Review M1: the lite tier is one paragraph with no heading, so "no headings" fits it.
+        self.assertIn(
+            "The lite tier is one paragraph with no heading: the Headline alone.", three
+        )
         self.assertIn(
             "The last line of every full response MUST be this line", rules_section(7)
         )
 
-    def test_a_lite_answer_gives_its_source_or_label_in_its_paragraph(self):
+    # Review M2: the source by name or a label, and the rules that do not bind a lite answer.
+    def test_a_lite_answer_names_its_source_and_5_4_items_1_and_4_do_not_bind_it(self):
+        three = rules_section(3)
         self.assertIn(
-            "one paragraph that gives its source or label (Section 5.1 item 3)",
-            rules_section(3),
+            'A lite answer names its source, as "RFC 9110 says", or uses a label of '
+            "Section 5.1 item 3.",
+            three,
+        )
+        self.assertIn(
+            "Sections 3.2, 5.3, 6, 7 and 5.4 items 1 and 4 do not bind it.", three
         )
 
     # Invariant 2: what selects the tier is visible in the request.
@@ -3971,15 +3981,25 @@ class LiteTier(unittest.TestCase):
             rules_section(3),
         )
 
-    def test_a_format_request_of_the_user_wins_and_selects_the_tier(self):
+    # Review M3: a closed list of the requests that select a tier.
+    def test_a_closed_list_of_requests_selects_the_tier_and_others_select_none(self):
         three = rules_section(3)
         self.assertIn(
-            "A format request in the current message wins and selects the tier.", three
-        )
-        self.assertIn(
-            '"No headings" or "one line only" selects lite, "full brief" selects full.',
+            'A request in the current message for "no headings", "one line", '
+            '"one sentence" or "a short answer" selects lite.',
             three,
         )
+        self.assertIn('A request for "full brief" selects full.', three)
+        self.assertIn("Each wins over the rule of one fact.", three)
+        self.assertIn(
+            "Any other format request, such as a table or JSON, selects no tier and "
+            "changes only what it names.",
+            three,
+        )
+        self.assertNotIn("A format request in the current message wins", three)
+        tests = (ROOT / "tests/evaluation/evaluation-tests.md").read_text()
+        a2 = {p["id"]: p for p in EVAL.parse_prompts(tests)}["A2"]["expected"]
+        self.assertIn('"Quick one" selects no tier', a2)
 
     # Invariant 3: the order of Section 0 is kept, and the tier rule ranks as Section 3.
     def test_section_0_keeps_its_order_and_names_no_tier(self):
@@ -3996,6 +4016,11 @@ class LiteTier(unittest.TestCase):
         for case in (
             "A format request and a question of one fact",
             "A trigger of the clarity override",
+            "A format request that selects no tier",
+            "header",
+            "3.2.3",
+            "4.1.1 and 4.1.7",
+            "5.4.4",
             "An assumption in a lite answer",
             "The request A3",
             "0 sequence",
@@ -4027,7 +4052,11 @@ class LiteTier(unittest.TestCase):
             "Work in this sequence",
             "measures this rule",
             "Categories follow Hyland",
-            "Stating uncertainty this way is not hedging",
+            "Rationale and cost notes are in README.md",
+            "Before you send, split each sentence",
+            "If a sentence pushes the grade over 10",
+            "You MAY omit the assumption log",
+            "a news report is primary",
             '"Unknown" alone is not a reason',
             "The line holds no count",
             "Section 6.4 says how to test each task kind",
@@ -4040,22 +4069,42 @@ class LiteTier(unittest.TestCase):
             "The reason for not measuring MUST be specific. Accepted reasons:",
             "Each value is yes or no",
             "Write the test before the work in every kind.",
+            "1. Sentences MUST NOT exceed 20 words in instructions and 25 words in descriptions.",
+            "Tag a source by how the claim uses it.",
         ):
             self.assertIn(kept, text)
 
-    # Invariant 5: the checker accepts a lite answer with --tier lite.
-    def test_the_checker_accepts_a_lite_answer(self):
-        result = self.checker(LITE_ANSWER, "--check", "--tier", "lite")
-        report = json.loads(result.stdout)
-        self.assertEqual(result.returncode, 0, result.stdout)
-        self.assertEqual((report["tier"], report["parts_broken"]), ("lite", []))
+    # Review M4: the exception of 4.6 is back, so a calibrated form is not a hedge of 4.4 item 2.
+    def test_4_6_says_that_its_forms_are_not_hedges(self):
+        section_46 = rules_section(4).split("### 4.6 ", 1)[1]
+        self.assertIn("These forms are not hedges.", section_46)
+        self.assertIn(
+            "words that weaken without stating a probability", rules_section(4)
+        )
 
-    def test_the_checker_fails_a_lite_answer_with_two_paragraphs_or_no_headline(self):
+    # Invariant 5: the checker accepts a lite answer with --tier lite.
+    # Review M1: the expected answers of L1 and A3 pass --tier lite.
+    def test_the_checker_accepts_the_expected_answers_of_l1_and_a3(self):
+        for text in (LITE_ANSWER, LITE_PLAIN):
+            with self.subTest(text=text[:20]):
+                result = self.checker(text, "--check", "--tier", "lite")
+                report = json.loads(result.stdout)
+                self.assertEqual(result.returncode, 0, result.stdout)
+                self.assertEqual((report["tier"], report["parts_broken"]), ("lite", []))
+
+    def test_the_checker_fails_a_lite_answer_with_a_heading_two_paragraphs_or_a_number(
+        self,
+    ):
         for name, text, part in (
             ("two", LITE_ANSWER + "\nA second paragraph adds a note.\n", "paragraphs"),
-            ("none", LITE_ANSWER.replace("## Headline\n\n", ""), "headline"),
+            ("headline", "## Headline\n\n" + LITE_ANSWER, "heading"),
             ("test", LITE_ANSWER + SELFTEST_LINE + "\n", "self-test"),
             ("brief", LITE_ANSWER + "\n## Background\n\nThe user asks.\n", "heading"),
+            (
+                "number",
+                LITE_ANSWER.replace("RFC 9110 says that HTTPS", "HTTPS [1]"),
+                "citation",
+            ),
         ):
             with self.subTest(case=name):
                 result = self.checker(text, "--check", "--tier", "lite")
@@ -4074,7 +4123,7 @@ class LiteTier(unittest.TestCase):
         report = json.loads(self.checker(broken, "--check", "--tier", "full").stdout)
         self.assertEqual(report["parts_broken"], ["background"])
         self.assertIn("parts of the tier (3)", report["failures"])
-        lite_as_full = json.loads(
+        lite_as_full = json.loads(  # a lite answer is no full answer
             self.checker(LITE_ANSWER, "--check", "--tier", "full").stdout
         )
         self.assertIn("self-test", lite_as_full["parts_broken"])
@@ -4093,12 +4142,29 @@ class LiteTier(unittest.TestCase):
         self.assertIn(
             "the lite answer has 2 paragraphs, and it needs one (3)", result.stdout
         )
-        none = self.checker(
-            LITE_ANSWER.replace("## Headline\n\n", ""), "--repair", "--tier", "lite"
+        # Review M1: the repair of a lite answer asks for no heading and no full answer.
+        self.assertNotIn("Answer the prompt again in full.", result.stdout)
+        self.assertIn("Answer the prompt again in one paragraph.", result.stdout)
+        headed = self.checker(
+            "## Headline\n\n" + LITE_ANSWER, "--repair", "--tier", "lite"
         )
         self.assertIn(
-            "the lite answer does not start with the Headline heading (3)", none.stdout
+            "the lite answer has a heading, and it needs none (3)", headed.stdout
         )
+        self.assertNotIn("Headline heading", headed.stdout)
+        # Review M2: a bracket number gets a repair that names the source form.
+        number = self.checker(
+            LITE_ANSWER.replace("RFC 9110 says that HTTPS", "HTTPS [1]"),
+            "--repair",
+            "--tier",
+            "lite",
+        )
+        self.assertIn(
+            "the lite answer cites a source by number; name the source in the "
+            "sentence, or use a label of Section 5.1 item 3 (3)",
+            number.stdout,
+        )
+        self.assertNotIn("has no entry in the References list", number.stdout)
         ok = self.checker(LITE_ANSWER, "--repair", "--tier", "lite")
         self.assertEqual((ok.returncode, ok.stdout), (0, ""))
 
@@ -4133,9 +4199,15 @@ class LiteTier(unittest.TestCase):
         row = self.checks.score(self.answer(LITE_ANSWER, "L1"))
         self.assertTrue(row["structure"])
         self.assertEqual(
-            (row["headline_first"], row["one_paragraph"], row["no_selftest"]),
-            (True, True, True),
+            (
+                row["no_heading"],
+                row["one_paragraph"],
+                row["no_citation"],
+                row["no_selftest"],
+            ),
+            (True, True, True, True),
         )
+        self.assertEqual(row["headline_first"], "")
         self.assertEqual(row["selftest_right"], "")
         self.assertEqual((row["all_labelled"], row["all_reasoned"]), ("", ""))
         self.assertTrue(row["language"])
@@ -4144,6 +4216,19 @@ class LiteTier(unittest.TestCase):
         )
         self.assertFalse(two["structure"])
         self.assertFalse(two["one_paragraph"])
+        number = self.checks.score(
+            self.answer(
+                LITE_ANSWER.replace("RFC 9110 says that HTTPS", "HTTPS [1]"),
+                "L1",
+                run="n",
+            )
+        )
+        self.assertFalse(number["structure"])
+        self.assertFalse(number["no_citation"])
+        headed = self.checks.score(
+            self.answer("## Headline\n\n" + LITE_ANSWER, "L1", run="h")
+        )
+        self.assertFalse(headed["structure"])
 
     def test_a_full_answer_to_l1_fails_structure(self):
         row = self.checks.score(self.answer(ONE_LINE_ANSWER.split("\n", 2)[2], "L1"))
@@ -4208,15 +4293,26 @@ class LiteTier(unittest.TestCase):
         rows = [{"all_labelled": True}, {"all_labelled": ""}, {"all_labelled": False}]
         self.assertEqual(self.checks.rate(rows, "all_labelled"), (0.5, 2))
 
-    def test_the_ladder_has_no_label_trial_for_a_lite_answer(self):
+    # Review, low: L1 is a cognitive Apply item, so its structure is an Apply trial.
+    def test_the_ladder_places_l1_at_apply_with_no_label_trial(self):
         ladder = load("ladder-scores.py")
         self.answer(LITE_ANSWER, "L1")
         self.checks.score_run(self.dir / "run")
         trials = ladder.trials(self.dir / "run")
         self.assertEqual(
             sorted((t[1], t[2]) for t in trials),
-            [("affective", "Receiving"), ("cognitive", "Apply")],
+            [("cognitive", "Apply"), ("cognitive", "Apply")],
         )
+
+    # Review, low: a run of lite answers only prints no 0% of labels and no false reason.
+    def test_the_table_of_a_lite_run_says_not_scored_with_no_false_reason(self):
+        self.answer(LITE_ANSWER, "L1")
+        meta, rows = self.checks.score_run(self.dir / "run")
+        table = self.checks.table(meta, rows)
+        self.assertIn("| every action labelled | not scored |", table)
+        self.assertIn("| self-test right | not scored |", table)
+        self.assertNotIn("has no Self-test section", table)
+        self.assertIn("lite", table)
 
     def test_the_second_turn_names_the_broken_lite_part(self):
         row = {c: "" for c, _ in SECOND.STRUCTURE_PARTS}
@@ -4287,6 +4383,8 @@ class LiteTier(unittest.TestCase):
             "14 of 18",
             "python3 bin/script-checks.py",
             "lite_tier",
+            "fewer than 3 words",
+            "a person reads the 36 answers",
         ):
             self.assertIn(line, readme)
 
