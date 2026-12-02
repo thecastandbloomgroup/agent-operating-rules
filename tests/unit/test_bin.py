@@ -3230,17 +3230,21 @@ class RepairMessageFollowUp(unittest.TestCase):
         "tests/unit/test_bin.py",
     )
     STALE = (
-        (r"5\.4\.[67]", None),
-        (r"5\.4\.5", r"tag|source-type|P/S/T/U"),
-        (r"5\.4\.4", r"user|cited by name|attach"),
+        (r"(?<![\d.])5\.4\.[67]", None),
+        (r"(?<![\d.])5\.4\.5", r"tag|source-type|P/S/T/U"),
+        (r"(?<![\d.])5\.4\.4", r"user|cited by name|attach"),
         (r"5\.4 items? (?:5|6|7)\b", None),
         (r"5\.4 item 4", r"attach|cite|name"),
     )
 
     def test_no_tracked_file_has_a_stale_reference_to_a_moved_item_of_5_4(self):
-        files = subprocess.run(
-            ["git", "ls-files"], cwd=ROOT, capture_output=True, text=True, check=True
-        ).stdout.splitlines()
+        skip = {".git", ".build", ".task", ".uv-cache", "node_modules", "dist"}
+        files = [
+            str(Path(folder, name).relative_to(ROOT))
+            for folder, folders, names in os.walk(ROOT)
+            for name in names
+            if not skip & set(Path(folder).relative_to(ROOT).parts)
+        ]
         stale = []
         for name in files:
             if name.startswith(self.RECORDS) or not name.endswith(
