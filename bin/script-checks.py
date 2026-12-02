@@ -504,8 +504,10 @@ def table(meta, rows):
     if unscored:
         out += [
             "",
-            "Self-test not scored: the rules text of this run has no Self-test section "
-            "(selftest_form none). STRUCTURE leaves out the self-test.",
+            (
+                "Self-test not scored: the rules text of this run has no Self-test section "
+                "(selftest_form none). STRUCTURE leaves out the self-test."
+            ),
         ]
     return "\n".join(out)
 
