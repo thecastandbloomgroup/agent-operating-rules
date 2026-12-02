@@ -7,6 +7,7 @@ import http.client
 import importlib.util
 import io
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -2242,11 +2243,19 @@ class RulesControl(unittest.TestCase):
 class EvalTaskArguments(unittest.TestCase):
     """The arguments that task eval:provider gives bin/run-evaluation.py. No call."""
 
+    # Task reads each environment variable as a variable of a task. A pipeline
+    # variable, such as RULES_FILE of the control, is in the environment of
+    # each CI job, also of the job test. So the test runs task without them.
+    EVAL_VARIABLES = ("RULES_FILE", "FRESH", "SAMPLES", "PROMPTS", "ALL_PAIRS")
+    EVAL_VARIABLES += ("PROVIDER", "RUN")
+
     def argv(self, *variables):
+        env = {k: v for k, v in os.environ.items() if k not in self.EVAL_VARIABLES}
         result = subprocess.run(
             ["task", "--dry", "eval:provider", "PROVIDER=xai", "RUN=r"]
             + ["PERPLEXITY_TOKEN=x", *variables],
             cwd=BIN.parent,
+            env=env,
             capture_output=True,
             text=True,
             check=True,
