@@ -3548,7 +3548,7 @@ NEW_PLACES = {
     "4.6 lead": "When uncertainty is material, you MUST state it",
     "4.6 end": "You MUST state it where the recommendation depends on an uncertain fact.",
     "5.1 lead": "Every claim that the recommendation depends on MUST carry one of:",
-    "5.2 line": "Record each assumption as one line with four fields:",
+    "5.2 line": "Log each assumption as one line:",
     "5.2 reasons": "The reason for not measuring MUST be specific",
     "5.3": "### 5.3 Alternative considered",
     "7 line": "The last line of every response MUST be this line",
@@ -3661,9 +3661,13 @@ class Shrink(unittest.TestCase):
             head = re.match(r"#{2,3} (\d+(?:\.\d+)?)\b", line)
             if head:
                 section = head.group(1)
-            elif section and re.search(r"\b(MUST|SHOULD|MAY)\b", line):
-                if not re.match(r"\s*(\d+\.|-) ", line) and not line.startswith(" "):
-                    found.add(section)
+            elif (
+                section
+                and re.search(r"\b(MUST|SHOULD|MAY)\b", line)
+                and not re.match(r"(\d+\.|-) ", line)
+                and not line.startswith(" ")
+            ):
+                found.add(section)
         named = {u.split(" ")[0] for u in UNNUMBERED_0_11}
         self.assertEqual(found - named, set())
 
@@ -3699,7 +3703,9 @@ class Shrink(unittest.TestCase):
     # Invariant 3: each rule maps to a visible part of the output.
     def test_each_row_of_the_rule_map_names_a_visible_part(self):
         page = RULE_MAP.read_text()
-        self.assertIn("| 0.11 | Scope | 0.12 place | Change and visible part |", page)
+        self.assertRegex(
+            page, r"\| 0\.11 +\| Scope +\| 0\.12 place +\| Change and visible part +\|"
+        )
 
     # Invariant 4: no reference to 6.7 or 6.8 outside the records.
     def test_the_references_to_6_7_name_6_4(self):
