@@ -1562,6 +1562,99 @@ class PlatformNotice(unittest.TestCase):
                     self.assertNotIn(phrase, self.read(path))
 
 
+def section(text, heading):
+    """The body of the level 2 section with this heading."""
+    return text.split(f"\n## {heading}\n", 1)[1].split("\n## ", 1)[0]
+
+
+def number_after(text, pattern):
+    return int(re.search(pattern, text).group(1).replace(",", ""))
+
+
+class ReadmeHarnesses(unittest.TestCase):
+    """The README says what the evaluation page and the code say."""
+
+    def setUp(self):
+        self.readme = (ROOT / "README.md").read_text()
+        self.page = (ROOT / "docs/explanation/what-the-evaluations-show.md").read_text()
+        self.cost = (ROOT / "docs/explanation/cost.md").read_text()
+        self.harnesses = section(self.readme, "Harnesses used for testing")
+
+    def test_no_blanket_sentence_on_no_tools_or_no_earlier_messages(self):
+        for phrase in (
+            "gives the model no tools",
+            "has no earlier messages",
+            "cannot search the web or run code",
+        ):
+            with self.subTest(phrase=phrase):
+                self.assertNotIn(phrase, self.readme)
+
+    def test_one_harness_and_three_run_setups_with_their_scripts(self):
+        self.assertIn("one harness only", self.harnesses)
+        for script in (
+            "bin/run-evaluation.py",
+            "bin/run-psychomotor.py",
+            "bin/tool-sandbox.py",
+            "bin/second-turn.py",
+            "bin/repair-psychomotor.py",
+        ):
+            with self.subTest(script=script):
+                self.assertIn(f"`{script}`", self.harnesses)
+                self.assertTrue((ROOT / script).is_file())
+
+    def test_sandbox_description_matches_the_code(self):
+        sandbox = load("tool-sandbox.py")
+        psychomotor = load("run-psychomotor.py")
+        for tool in sandbox.TOOLS:
+            self.assertIn(f"`{tool['name']}`", self.harnesses)
+        self.assertIn("four file tools", self.harnesses)
+        self.assertEqual(len(sandbox.TOOLS), 4)
+        self.assertIn(f"up to {psychomotor.MAX_STEPS} API steps", self.harnesses)
+
+    def test_each_result_names_the_rules_versions_it_covers(self):
+        self.assertIn("0.2 to 0.9", self.harnesses)
+        self.assertIn("0.2 to 0.9", self.page)
+
+    def test_readme_links_the_evaluation_page(self):
+        self.assertIn("(docs/explanation/what-the-evaluations-show.md)", self.readme)
+
+    def test_dependencies_say_what_the_sandbox_runs_need(self):
+        text = section(self.readme, "Dependencies")
+        self.assertIn("sandbox", text)
+        self.assertIn("PERPLEXITY_TOKEN", text)
+        stdlib = sys.stdlib_module_names
+        for script in (
+            "run-psychomotor.py",
+            "tool-sandbox.py",
+            "second-turn.py",
+            "repair-psychomotor.py",
+            "check-psychomotor.py",
+        ):
+            for line in (BIN / script).read_text().splitlines():
+                found = re.match(r"(?:import|from) ([a-z_]+)", line)
+                if found:
+                    with self.subTest(script=script, module=found.group(1)):
+                        self.assertIn(found.group(1), stdlib)
+
+    def test_cost_notes_give_numbers_that_match_the_files(self):
+        notes = section(self.readme, "Cost notes")
+        size = (ROOT / "sources/model-operating-rules.md").stat().st_size
+        said = number_after(notes, r"rules file is about ([\d,]+) tokens")
+        self.assertAlmostEqual(said, size / 4, delta=size / 4 * 0.03)
+        schemas = len(json.dumps(load("tool-sandbox.py").TOOLS))
+        said = number_after(notes, r"about ([\d,]+) tokens of tool schemas")
+        self.assertAlmostEqual(said, schemas / 4, delta=schemas / 4 * 0.02)
+        self.assertIn("2026-11-18-rule-cuts-form-results.md", notes)
+        self.assertIn("what-the-evaluations-show.md", notes)
+
+    def test_cost_page_is_true_for_the_current_rules_file(self):
+        size = (ROOT / "sources/model-operating-rules.md").stat().st_size
+        said = number_after(self.cost, r"rules file is about ([\d,]+) tokens")
+        self.assertAlmostEqual(said, size / 4, delta=size / 4 * 0.03)
+        self.assertNotIn("3,950", self.cost)
+        self.assertNotIn("rules file is about 5,000 tokens", self.page)
+
+
 SECOND = load("second-turn.py")
 
 
