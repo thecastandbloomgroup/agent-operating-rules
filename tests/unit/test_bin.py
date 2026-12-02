@@ -1,6 +1,8 @@
 """Unit tests of the scripts in bin/. Run: python3 -m unittest discover -s tests/unit"""
 
 import contextlib
+import csv
+import hashlib
 import http.client
 import importlib.util
 import io
@@ -11,6 +13,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import unittest.mock
 import urllib.error
 from pathlib import Path
 
@@ -2033,3 +2036,302 @@ class LadderScoresJson(unittest.TestCase):
         self.assertEqual((record["rules_version"], record["cost_usd"]), ("0.10", 0.75))
         self.assertLess(record["wilson_low"], 0.85)
         self.assertGreater(record["wilson_high"], 0.85)
+
+
+CONTROL_PLAN = (
+    BIN.parent
+    / "tests"
+    / "evaluation"
+    / "results"
+    / "2026-12-02-rules-0.10-control-plan"
+)
+CONTROL_RULES = CONTROL_PLAN / "rules-0.10.md"
+# The SHA-256 of sources/model-operating-rules.md at tag v0.10.0 (commit cf44c70).
+RULES_0_10_SHA256 = "d3583a3a98241bbbb9fb62a9c1164bfcf19a5e844efc5912e51bf3f072214a78"
+
+
+class FakeProvider:
+    """A stub of run-evaluation.call: no network. Each reply is "ok" or an error text,
+    in the order of the requests of each role. A missing reply is "ok"."""
+
+    def __init__(self, executor=(), judge=()):
+        self.replies = {"executor": list(executor), "judge": list(judge)}
+        self.requests = {"executor": 0, "judge": 0}
+        self.instructions = {"executor": set(), "judge": set()}
+
+    def __call__(self, cfg, key, model, role, instructions, text, schema=None):
+        self.requests[role] += 1
+        self.instructions[role].add(instructions)
+        reply = self.replies[role].pop(0) if self.replies[role] else "ok"
+        usage = {"input_tokens": 10, "output_tokens": 5, "cost": {"total_cost": 0.5}}
+        if reply != "ok":
+            raise EVAL.CallError(reply, usage)
+        if role == "executor":
+            return f"# Headline\n\nAnswer {self.requests[role]}.", usage, 0.1
+        judgment = {
+            "scores": {c: {"score": 2, "evidence": "ok"} for c in EVAL.CRITERIA},
+            "main_defect": "none",
+        }
+        return json.dumps(judgment), usage, 0.1
+
+
+class RunEvaluationRerun(unittest.TestCase):
+    """A second try of a provider in the same run folder, as a retried CI job. No network."""
+
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.out = Path(folder.name)
+        self.run_dir = self.out / "r"
+        original = EVAL.call, EVAL.time.sleep
+        EVAL.time.sleep = lambda seconds: None
+        self.addCleanup(setattr, EVAL, "call", original[0])
+        self.addCleanup(setattr, EVAL.time, "sleep", original[1])
+
+    def main(self, fake, *extra):
+        """Run anthropic on C1 with 3 samples and one worker, so the order is fixed."""
+        EVAL.call = fake
+        argv = ["run-evaluation.py", "--provider", "anthropic", "--prompts", "C1"]
+        argv += ["--samples", "3", "--workers", "1", "--run-id", "r"]
+        argv += ["--out", str(self.out), *extra]
+        with (
+            unittest.mock.patch.object(sys, "argv", argv),
+            unittest.mock.patch.dict("os.environ", {"PERPLEXITY_TOKEN": "x"}),
+            contextlib.redirect_stdout(io.StringIO()),
+            contextlib.redirect_stderr(io.StringIO()),
+        ):
+            return EVAL.main()
+
+    def first_try(self):
+        """s1 complete, s2 with a failed executor, s3 with a failed second judge."""
+        fake = FakeProvider(
+            executor=["ok", "failed: overloaded", "ok"],
+            judge=["ok", "ok", "ok", "incomplete answer"],
+        )
+        self.assertEqual(self.main(fake), 0)
+        return fake
+
+    def merge(self):
+        with contextlib.redirect_stdout(io.StringIO()):
+            code = EVAL.merge(self.run_dir)
+        with (self.run_dir / "calls.csv").open() as f:
+            return code, list(csv.DictReader(f))
+
+    def test_a_rerun_asks_only_for_the_failed_and_absent_calls(self):
+        self.first_try()
+        self.assertEqual(self.merge()[0], 1)
+        kept_answer = (self.run_dir / "responses").rglob("C1-s1.md")
+        kept_answer = next(kept_answer).read_text()
+        again = FakeProvider()
+        self.assertEqual(self.main(again), 0)
+        # s2 needs its executor and both judges; s3 needs only its second judge.
+        self.assertEqual(again.requests, {"executor": 1, "judge": 3})
+        self.assertEqual(
+            next((self.run_dir / "responses").rglob("C1-s1.md")).read_text(),
+            kept_answer,
+        )
+        code, calls = self.merge()
+        self.assertEqual(code, 0)
+        scores = (self.run_dir / "scores.csv").read_text().splitlines()
+        self.assertEqual(len(scores), 1 + 6)
+        origins = sorted((c["origin"], c["status"]) for c in calls)
+        self.assertEqual(
+            origins,
+            sorted(
+                [("kept", "ok")] * 5 + [("kept", "replaced")] * 2 + [("new", "ok")] * 4
+            ),
+        )
+
+    def test_fresh_asks_for_each_call_again(self):
+        self.first_try()
+        again = FakeProvider()
+        self.assertEqual(self.main(again, "--fresh"), 0)
+        self.assertEqual(again.requests, {"executor": 3, "judge": 6})
+        code, calls = self.merge()
+        self.assertEqual(code, 0)
+        self.assertEqual(sum(c["origin"] == "new" for c in calls), 9)
+        self.assertEqual(sum(c["status"] == "replaced" for c in calls), 7)
+
+    def test_a_first_try_marks_each_call_new(self):
+        self.first_try()
+        _, calls = self.merge()
+        self.assertEqual({c["origin"] for c in calls}, {"new"})
+        self.assertIn("origin", EVAL.CALL_FIELDS)
+
+    def test_a_rerun_with_other_rules_is_refused_and_calls_nothing(self):
+        self.first_try()
+        again = FakeProvider()
+        with self.assertRaises(SystemExit) as stop:
+            self.main(again, "--rules", str(CONTROL_RULES))
+        self.assertIn("0.10", str(stop.exception.code))
+        self.assertEqual(again.requests, {"executor": 0, "judge": 0})
+
+
+class RulesControl(unittest.TestCase):
+    """The judged control: the rules text of 0.10 with the executors, prompts and
+    judges of the present runs. No network."""
+
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.out = Path(folder.name)
+        original = EVAL.call
+        self.addCleanup(setattr, EVAL, "call", original)
+
+    def run_c1(self, run_id, *extra):
+        fake = FakeProvider()
+        EVAL.call = fake
+        argv = ["run-evaluation.py", "--provider", "xai", "--prompts", "C1"]
+        argv += ["--samples", "1", "--run-id", run_id, "--out", str(self.out), *extra]
+        with (
+            unittest.mock.patch.object(sys, "argv", argv),
+            unittest.mock.patch.dict("os.environ", {"PERPLEXITY_TOKEN": "x"}),
+            contextlib.redirect_stdout(io.StringIO()),
+            contextlib.redirect_stderr(io.StringIO()),
+        ):
+            self.assertEqual(EVAL.main(), 0)
+        with contextlib.redirect_stdout(io.StringIO()):
+            EVAL.merge(self.out / run_id)
+        with (self.out / run_id / "scores.csv").open() as f:
+            rows = list(csv.DictReader(f))
+        return fake, rows, json.loads((self.out / run_id / "run.json").read_text())
+
+    def test_the_control_rules_are_the_rules_of_tag_v0_10_0(self):
+        text = CONTROL_RULES.read_bytes()
+        self.assertEqual(hashlib.sha256(text).hexdigest(), RULES_0_10_SHA256)
+        self.assertIn(b"\nVersion 0.10, 2026-11-07.", text)
+
+    def test_the_control_differs_from_the_present_run_only_in_the_rules_text(self):
+        present, present_rows, _ = self.run_c1("present")
+        control, control_rows, control_run = self.run_c1(
+            "control", "--rules", str(CONTROL_RULES)
+        )
+        rules_now = (BIN.parent / "sources/model-operating-rules.md").read_text()
+        rules_then = CONTROL_RULES.read_text()
+        self.assertEqual(present.instructions["executor"], {rules_now})
+        self.assertEqual(control.instructions["executor"], {rules_then})
+        (judge_now,) = present.instructions["judge"]
+        (judge_then,) = control.instructions["judge"]
+        self.assertEqual(judge_now.replace(rules_now, rules_then), judge_then)
+        self.assertEqual(
+            [(r["model"], r["grader"]) for r in present_rows],
+            [(r["model"], r["grader"]) for r in control_rows],
+        )
+        version = json.loads((BIN.parent / "version.json").read_text())
+        self.assertEqual(
+            {r["rules_version"] for r in present_rows},
+            {"{major}.{minor}.{patch}".format(**version)},
+        )
+        self.assertEqual({r["rules_version"] for r in control_rows}, {"0.10"})
+        self.assertEqual(control_run["rules_version"], "0.10")
+        self.assertEqual(control_run["rules_file"], str(CONTROL_RULES))
+
+    def test_merge_refuses_a_run_folder_with_two_rules_versions(self):
+        self.run_c1("mixed")
+        rows = (self.out / "mixed" / "results" / "xai.jsonl").read_text()
+        (self.out / "mixed" / "results" / "zai.jsonl").write_text(
+            rows.replace('"rules_version": "', '"rules_version": "0.10-')
+        )
+        with contextlib.redirect_stdout(io.StringIO()) as printed:
+            code = EVAL.merge(self.out / "mixed")
+        self.assertEqual(code, 1)
+        self.assertIn("more than one rules version", printed.getvalue())
+
+
+@unittest.skipUnless(shutil.which("task"), "needs task")
+class EvalTaskArguments(unittest.TestCase):
+    """The arguments that task eval:provider gives bin/run-evaluation.py. No call."""
+
+    def argv(self, *variables):
+        result = subprocess.run(
+            ["task", "--dry", "eval:provider", "PROVIDER=xai", "RUN=r"]
+            + ["PERPLEXITY_TOKEN=x", *variables],
+            cwd=BIN.parent,
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        line = next(
+            l
+            for l in result.stderr.splitlines() + result.stdout.splitlines()
+            if "run-evaluation.py" in l
+        )
+        return line[line.index("python3") :].split()
+
+    def test_no_variable_gives_the_arguments_of_today(self):
+        self.assertEqual(
+            self.argv(),
+            ["python3", "bin/run-evaluation.py", "--provider", "xai"]
+            + ["--run-id", "r", "--samples", "3"],
+        )
+
+    def test_rules_file_and_fresh_reach_the_script(self):
+        argv = self.argv(f"RULES_FILE={CONTROL_RULES}", "FRESH=true")
+        self.assertIn(f"--rules {CONTROL_RULES}", " ".join(argv))
+        self.assertIn("--fresh", argv)
+
+
+class EvaluateJobRerun(unittest.TestCase):
+    """The evaluate job of .gitlab-ci.yml keeps the results of an earlier try."""
+
+    def setUp(self):
+        ci = (BIN.parent / ".gitlab-ci.yml").read_text()
+        start = ci.index("\nevaluate:\n")
+        self.job = ci[start : ci.index("\nevaluate:report:\n")]
+
+    def test_a_retry_gets_the_results_of_the_earlier_try_of_its_provider(self):
+        self.assertIn("key: eval-$CI_PIPELINE_ID-$PROVIDER", self.job)
+        self.assertIn("paths: [tests/evaluation/results/pipeline-*/]", self.job)
+        self.assertIn("when: always", self.job)
+        self.assertIn("*task-cache", self.job)
+
+    def test_the_job_passes_rules_file_and_fresh_with_empty_defaults(self):
+        self.assertIn('RULES_FILE: ""', self.job)
+        self.assertIn('FRESH: "false"', self.job)
+        self.assertIn('RULES_FILE="$RULES_FILE"', self.job)
+        self.assertIn('FRESH="$FRESH"', self.job)
+
+
+class ScoreArmsJudged(unittest.TestCase):
+    """A judged mark of bin/score-arms.py: the pass rate of scores.csv in each arm."""
+
+    def arm(self, root, name, passes, n, version):
+        folder = root / name
+        folder.mkdir()
+        rows = ["rules_version,pass"] + [
+            f"{version},{'yes' if i < passes else 'no'}" for i in range(n)
+        ]
+        (folder / "scores.csv").write_text("\n".join(rows) + "\n")
+        (folder / "calls.csv").write_text("input_tokens,cost_usd,status\n10,0.5,ok\n")
+        return folder
+
+    def test_judged_pass_compares_the_pass_rate_of_two_runs(self):
+        module = load("score-arms.py")
+        with tempfile.TemporaryDirectory() as name:
+            root = Path(name)
+            control = self.arm(root, "control", 50, 100, "0.10")
+            candidate = self.arm(root, "candidate", 45, 100, "0.11.0")
+            out = root / "result.json"
+            with contextlib.redirect_stdout(io.StringIO()):
+                code = module.main(
+                    [str(CONTROL_PLAN / "plan.json"), "--control", str(control)]
+                    + ["--candidate", str(candidate), "--out", str(out)]
+                )
+            result = json.loads(out.read_text())
+        self.assertEqual(code, 0)
+        (mark,) = result["marks"]
+        self.assertEqual(mark["id"], "judged-pass")
+        (measure,) = mark["measures"]
+        self.assertEqual(measure["control"]["rate"], 0.5)
+        self.assertEqual(measure["difference_points"], -5.0)
+        self.assertEqual(result["control"]["rules_version"], "0.10")
+        self.assertEqual(result["candidate"]["rules_version"], "0.11.0")
+
+    def test_the_control_plan_has_the_fields_of_the_format(self):
+        plan = json.loads((CONTROL_PLAN / "plan.json").read_text())
+        self.assertEqual(plan["control"]["tag"], "v0.10.0")
+        self.assertEqual(
+            plan["control"]["rules"], str(CONTROL_RULES.relative_to(BIN.parent))
+        )
+        self.assertGreater(plan["sample"]["answers_per_arm"], 0)
+        self.assertTrue(plan["sample"]["judge"])
