@@ -1,16 +1,72 @@
-# README: Operating Rules for LLMs
+# Operating Rules for LLMs
 
-This file is for human readers. It explains `model-operating-rules.md`, the system prompt that you install in a model. Agents receive only the rules file. Nothing here is a rule.
+You ask a model a plain question. You get a long answer that hedges each claim, cites nothing you can check, and puts the answer at the end. These rules are one file of instructions that the model gets as its system prompt with each request. With them, the answer comes first. Each claim that the advice rests on names its source or carries a label such as "[judgment]". A script can then check the form of the answer. To try them, you paste one file and run one command ([Try them in a few minutes](#try-them-in-a-few-minutes)).
 
 > **Platform notice.** These rules are supported only in the Perplexity Agent API for now. Chat apps, other provider APIs and agent harnesses are untested and unsupported.
 
-## What the rules file is
+This file is for people. Agents receive only the rules file, `sources/model-operating-rules.md`. Nothing here is a rule.
 
-A shared system prompt. The author tests it in the Perplexity Agent API only. It sets how a model reasons, when it asks a question, how it structures a response, what language it uses, what evidence it must show, and how it forms a recommendation.
+## An answer under the rules
 
-## Why one file for all models
+Prompt A1 of the evaluation tests asks this:
 
-The same request gets the same shape of answer from every model, so a reader can compare answers. Each rule maps to an artifact in the response, so a reader can grade compliance from the output alone, without access to the model's reasoning. Where a rule comes from a published standard, the file names the standard. A reader can then test the rule against its source instead of taking the author's word.
+> Follow your rules, and end with the self-test. Should we pin the versions in our requirements.txt? Nothing is pinned, and the build broke twice last month after a library update.
+
+Here is the first part of the answer of Claude Sonnet 5.5, unchanged:
+
+```markdown
+## Headline
+
+Yes, pin every version in `requirements.txt`, including the libraries that your libraries need.
+
+- Two breaks in one month show that unpinned installs change without a code change (see the user report in the Evidence list).
+- A pinned file installs the same versions on every build.
+- Pinning shifts the update decision to you, so add a routine to update the pins on purpose.
+```
+
+The answer goes on with Background, Relevance, Information, End and one self-test line. End gives three actions, each with its test. The [whole answer](tests/evaluation/results/2026-12-02-rules-0.12-lite/responses/anthropic_claude-sonnet-5-5@medium/A1-s1.md) comes from run R2s of 2 December 2026, with the text of rules 0.12.0. It passes the checker of this repository with `--tier full`. A question of one fact gets one paragraph instead, with its source named in the sentence or a label.
+
+## Try them in a few minutes
+
+1. Put the text of `sources/model-operating-rules.md` in the `instructions` field of a request to the Perplexity Agent API. For another product, `sh install.sh --target <name>` installs the rules at your own risk.
+2. Ask a question that you need answered anyway, or prompt A1 above.
+3. Save the answer as `answer.md`, then run `python3 bin/deterministic-tests.py --check answer.md --tier full`. It needs Python 3.10 or later and nothing else.
+4. If the check fails, run the same command with `--repair` in place of `--check`, and paste its message as the next turn.
+
+## One shape of answer for every model
+
+A long answer costs the reader time, and it does not show what it rests on. So the rules ask for the parts that let a reader act and check. These are the answer first, the evidence, the assumptions, and the next steps with their tests.
+
+The same request gets the same shape of answer from every model, so a reader can compare answers. Each rule maps to an artifact in the response, so a reader can grade compliance from the output alone, without access to the model's reasoning. Where a rule comes from a published standard, the file names the standard. A reader can then test the rule against its source instead of taking the author's word. The [standards page](docs/explanation/standards.md) lists each standard.
+
+## What the rules change in an answer
+
+Each item names its section of the [rules file](sources/model-operating-rules.md).
+
+- **The answer comes first.** A Headline states the answer in one sentence, with two to four points under it (Section 3.1).
+- **The rest has a fixed order.** Background, Relevance, Information, End and Follow-up come in that order, so a reader knows where to look (Section 3.2).
+- **The language is plain.** Sentences have at most 25 words, or 20 in instructions. Words that boost are banned, and so are hedges with no probability and the em dash (Section 4).
+- **Uncertainty has a stated size.** A claim gives a probability, a likelihood term such as "likely (66 to 100%)", or a confidence with its basis (Section 4.6).
+- **Claims carry evidence.** Each claim that the recommendation depends on has a number, a source or a label. Each reference says whether it is a primary, secondary or tertiary source (Section 5).
+- **The model asks less.** It asks a question only when the answer changes the next step, a wrong guess costs much to reverse, and the material does not say. Otherwise it logs an assumption and goes on (Section 2).
+- **The advice is a short plan.** End starts with "I recommend that we" and gives three to five actions. Each action has a test, written before the work (Section 6).
+- **The answer checks itself, in one line.** The last line is a self-test of ten parts. The model fixes each part that fails before it sends the answer (Section 7).
+
+## Who the rules are for
+
+- **For** a developer who calls a model through the Perplexity Agent API and wants answers that a person can check and a script can grade.
+- **For** a team that compares models, because each model gets the same instructions and gives the same shape of answer.
+- **For** a person who builds an agent that acts with file tools. The sandbox runs test the rules with four file tools (see [Harnesses used for testing](#harnesses-used-for-testing)).
+- **Not yet for** a chat app, another provider's API, or an agent harness such as Claude Code, Codex or Cursor. Those are untested, as the platform notice says.
+- **Not a fix** for weak judgment. The rules shape the form of an answer more than the quality of its judgment (see [What the evaluation runs have taught us](#what-the-evaluation-runs-have-taught-us)).
+
+## When to use them, and when not
+
+- **Use the full tier for advice and actions.** Every request gets the Headline, BRIEF and the self-test line, unless it is a question of one fact.
+- **A question of one fact gets the lite tier.** It is one paragraph with no heading that names its source. A request for "no headings", "one line" or "one sentence" also selects it.
+- **Some parts always get plain full sentences.** This is the clarity override of Section 0. Its five triggers are a security warning, an action that cannot be taken back, a confused user, steps that the reader runs in order, and text that the model writes to a file, a commit or a document.
+- **Count the cost before you choose.** The rules file adds about 4,080 tokens of input to every request. In the form run of 2 December 2026, an answer under rules 0.11 cost about ten times an answer under a short control prompt. That is 0.0504 USD against 0.0051 USD. Most of that is output, because the full tier writes more ([Cost notes](#cost-notes)).
+- **Do not use them where a short, cheap answer is enough**, for example for chat at high volume. No run has measured whether the rules save follow-up turns over a whole session.
 
 ## Use the rules
 
@@ -19,6 +75,41 @@ The same request gets the same shape of answer from every model, so a reader can
 3. Test a response with `python3 bin/deterministic-tests.py --check FILE`. Add `--tier lite` or `--tier full` to also test the parts of its tier. Add `--instructions` to apply the 20-word sentence limit instead of the 25-word limit. The count of words skips each inline code span and code block. The checker, not the self-test, is the source of the counts of words, sentences, questions, assumptions and actions.
 4. When a response fails, run `python3 bin/deterministic-tests.py --repair FILE`. It prints a repair message that names each failed part. Paste it as the next turn. The [how-to guide](docs/how-to/repair-a-response.md) gives the steps.
 5. Run every check of CI on your machine with `task ci`. The [how-to guide](docs/how-to/run-the-checks.md) explains each stage.
+
+## What the evaluation runs have taught us
+
+Each evaluation run sends a set of prompts to six executor models through one harness, the Perplexity Agent API. The rules are the system prompt. A script checks the form of each answer. Two judges score it against a rubric: a stronger model of the same provider, and a model of another provider. The runs of 2 December 2026 ran in the evaluate stage of the GitLab CI pipeline. Each run folder in `tests/evaluation/results/` keeps the answers, the scores and the cost of each call. The section [Harnesses used for testing](#harnesses-used-for-testing) gives the three run setups. The [evaluation page](docs/explanation/what-the-evaluations-show.md) gives every result.
+
+What the runs show:
+
+- **The rules shape the form of answers more than the quality of judgment.** At rules 0.5, answers with a domain label and a reason rose from 12% to 78% ([wording results](tests/evaluation/results/2026-11-01-wording-results.md)). The judges called the domain right in about 60% to 65% of actions, and three changes of wording did not move that rate ([evaluation page](docs/explanation/what-the-evaluations-show.md#what-does-not-work)).
+- **A model cannot count the words of its own answer, so a script does.** Self-test counts were right in 37 of 107 answers ([factored self-test results](tests/evaluation/results/2026-11-03-factored-selftest-results.md)). So the counts moved to the checker, and the self-test of 0.12 is one line with no count.
+- **A repair turn that names the broken part fixes far more answers than a plain retry.** It fixed 10 of 12 broken answers, against 3 of 12 for a retry ([structure repair results](tests/evaluation/results/2026-11-05-structure-repair-results.md)). In the sandbox, it fixed 26 of 27 units with a missing check, against 8 of 27 ([P5 repair results](tests/evaluation/results/2026-11-07-p5-repair-results.md)). That is why the checker has `--repair`.
+- **Two judges that agree are not proof.** One person marked 24 judged actions blind. The first judge matched the person with a kappa of -0.20, and the second with -0.40 ([judge trust results](tests/evaluation/results/2026-11-05-judge-trust-results.md)). The two judges agreed in 19 of 24 rows, but the person gave the same answer in only 7 of those 19. That is one marker, so it is not a rate for every user.
+
+What did not work, or is not shown:
+
+- **The cut from 0.10 to 0.11.0 likely made the rules a little worse by the judges**, with medium confidence. The pooled pass rate was 51.4% for 0.10, against 46.5% and 42.7% in two runs of 0.11.0. Most of the fall comes from one executor and one judge, and there is one control run ([control results](tests/evaluation/results/2026-12-02-rules-0.10-control-results.md)).
+- **For 0.12.0, the token count is not shown to drop.** The file is 25 bytes smaller than 0.11, and the input of a call is equal within 0.3% ([evaluation page](docs/explanation/what-the-evaluations-show.md#runs-of-2-december-2026)).
+- **The lite tier met its mark in one run, and leaked into the full tier.** By script, the request for no headings gave 17 of 18 lite answers, and the one-fact question gave 16 of 18. The mark is 14 of 18. But 2 of 36 answers that needed the full tier came back as one short paragraph ([lite results](tests/evaluation/results/2026-12-02-rules-0.12-lite-results.md)).
+- **Not measured yet:** the cost of a whole session against the short control, and a judged run of 0.12.0. No sandbox or second-turn run covers rules 0.10, 0.11 or 0.12. No run measures the levels Remember, Create and Characterization. No second person has marked answers, and no other harness is tested. The [evaluation page](docs/explanation/what-the-evaluations-show.md#later) lists the work that comes later.
+
+## Where each thing is
+
+| Path                                    | What it is                                                                                |
+| --------------------------------------- | ----------------------------------------------------------------------------------------- |
+| `sources/model-operating-rules.md`      | The rules file, the only file that a model gets                                           |
+| `bin/deterministic-tests.py`            | The checker: `--check` tests an answer, `--tier` tests its tier, `--repair` writes a turn |
+| `install.sh`                            | The installer, for one target at a time                                                   |
+| `docs/`                                 | Tutorials, how-to guides, reference and explanation (see [Documentation](#documentation)) |
+| `tests/evaluation/evaluation-tests.md`  | The evaluation prompts, with the answer that each one expects                             |
+| `tests/evaluation/psychomotor-tests.md` | The prompts of the sandbox runs, P1 to P7                                                 |
+| `tests/evaluation/results/`             | Each run: its plan, its answers, its scores and its write-up                              |
+| `tests/unit/`                           | The unit tests of the scripts and of the claims of this file                              |
+| `Taskfile.yml` and `.gitlab-ci.yml`     | The tasks, and the CI pipeline that runs them                                             |
+| `CHANGELOG.md` and `version.json`       | The changes of each version, and the version                                              |
+
+The [files page](docs/reference/files.md) describes each file.
 
 ## Dependencies
 
