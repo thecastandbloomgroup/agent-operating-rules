@@ -34,23 +34,48 @@ The rules file has no dependency: paste it into a system prompt. Each other task
 | Run an evaluation    | the Doppler CLI, or `pass`                 | any                         | your machine             |
 | Make a change        | `git`, and the GitLab CLI `glab`           | any                         | your machine             |
 
+The sandbox runs and the second-turn runs need nothing beyond `PERPLEXITY_TOKEN` and the Python of the first row. Their scripts import only the Python standard library. The file tools run in a temporary folder, and `check_file` calls `bin/deterministic-tests.py` with the same Python. So a sandbox run needs a clone of this repository, and no container or other package.
+
 `uvx` fetches each format and lint tool at its pinned version, so you install only Python, Task and uv. The first run needs a network connection.
 
 ## Harnesses used for testing
 
-The rules were tested in one harness only: the Perplexity Agent API at `https://api.perplexity.ai/v1/agent`, through `bin/run-evaluation.py`. Each call works as follows:
+The rules were tested in one harness only: the Perplexity Agent API at `https://api.perplexity.ai/v1/agent`. Three scripts of `bin/` run it in three setups. Every call of every setup works as follows:
 
 - The rules file is the system prompt, in the field `instructions`.
-- One prompt of `tests/evaluation/evaluation-tests.md` is the input, with its attached files. The call has no earlier messages.
-- The call gives the model no tools, so the model cannot search the web or run code.
 - Each model reasons at a set effort, and its answer can have at most 32,000 tokens.
 - The call runs in the background mode of the API, and the runner polls it every 5 seconds until it ends.
+
+The setups differ in the tools and in the messages that a call carries:
+
+1. **A single call.** `bin/run-evaluation.py` sends one prompt of `tests/evaluation/evaluation-tests.md` with its attached files. The request has no `tools` field and no earlier messages. The model cannot read or write a file.
+2. **A sandbox run.** `bin/run-psychomotor.py` runs the prompts P1 to P7 of `tests/evaluation/psychomotor-tests.md`. The model gets four file tools. They are `list_files`, `read_file`, `write_file` and `check_file`. `bin/tool-sandbox.py` runs them in a copy of a sandbox folder, and it refuses any path outside that folder. One turn can hold up to 12 API steps, or 20 for P7. Each tool result goes back to the model as the input of the next step.
+3. **A run with a second turn.** `bin/second-turn.py` sends the first prompt and the first answer. It adds one new message. It sends all three to the same model. `bin/repair-psychomotor.py` does the same for a failed sandbox unit, with the four file tools. A run has one extra turn at most, and no run tests a third.
+
+The [evaluation page](docs/explanation/what-the-evaluations-show.md) gives the results of each setup. It covers the rules versions 0.2 to 0.9. Today each result covers these versions:
+
+- A single call: rules 0.5.1 for the cognitive table, 0.6 for the affective table, and 0.7 and 0.8 for the later probes.
+- A sandbox run: rules 0.8 for the four-sample run, and 0.9 for the 20-trial runs of the psychomotor table.
+- A run with a second turn: rules 0.6 and 0.7 for the challenge study. The page gives the repair results, inside its range of 0.2 to 0.9.
+
+One more run, of 2026-11-18, is a single call for form only, with no judge. It compares the cuts that became rules 0.11 with rules 0.10 ([results](tests/evaluation/results/2026-11-18-rule-cuts-form-results.md)). No sandbox run and no second-turn run covers rules 0.10 or 0.11 yet.
 
 Six models were the executors. Claude Sonnet 5.5, GPT-6.1-Sol, Gemini 3.8 Flash and GLM 5.3 Flash ran at medium effort. Kimi K3 and Grok 4.7 ran at low effort. The judges are Claude Opus 5.5, GPT-6-Astra, Gemini 4 Argon, Kimi K3, GLM 5.3 and Grok 4.7, at high effort. `tests/evaluation/pairs.json` holds each pair, and `tests/evaluation/results/` holds each run.
 
 The rules were not tested in other harnesses. These include a chat app, the API of each provider, and agent harnesses such as Claude Code, Codex or Cursor. Each of those adds its own system prompt, tools or memory, so a result there can differ from the results here [judgment].
 
 The scripts of `bin/` have unit tests in `tests/unit/`, which run with `unittest` of the Python standard library. CI runs them in the image `ghcr.io/astral-sh/uv:0.12.23-python3.12-alpine`, with Task 3.53.1.
+
+## Cost notes
+
+The rules file is a fixed input cost. These numbers use one token per 4 characters, so a provider counts differently by about 10%:
+
+- The rules file is about 4,100 tokens (16,442 bytes). Every request sends it as input, and a sandbox run sends it again at each API step.
+- A measured run had 126 answers for each arm. Each call sent 4,517 input tokens with the text of rules 0.11, against 5,726 with rules 0.10 ([form results](tests/evaluation/results/2026-11-18-rule-cuts-form-results.md)). That count includes the prompt.
+- The four file tools add about 274 tokens of tool schemas to each step of a sandbox run. That is the JSON of `TOOLS` in `bin/tool-sandbox.py`, 1,095 characters.
+- A second turn sends the first prompt and the first answer again, so its input is about twice that of a first turn.
+
+The [cost page](docs/explanation/cost.md) explains each figure, and the [evaluation page](docs/explanation/what-the-evaluations-show.md) gives the token and turn counts of the runs.
 
 ## Documentation
 
@@ -59,7 +84,7 @@ The [documentation](docs/README.md) has four kinds of page:
 - Tutorials: [check the first response of a model](docs/tutorials/check-a-response.md).
 - How-to guides: [make a change](docs/how-to/make-a-change.md), [run the checks](docs/how-to/run-the-checks.md), [set up Doppler for the evaluation](docs/how-to/set-up-doppler-for-evaluation.md), [run an evaluation](docs/how-to/run-an-evaluation.md), [record an evaluation run](docs/how-to/record-an-evaluation-run.md), [release a new version](docs/how-to/release-a-version.md).
 - Reference: [files](docs/reference/files.md), [tasks and CI](docs/reference/tasks-and-ci.md), [deterministic tests](docs/reference/deterministic-tests.md), [evaluation](docs/reference/evaluation.md).
-- Explanation: [standards used](docs/explanation/standards.md), [cost](docs/explanation/cost.md), [banned word list](docs/explanation/banned-word-list.md), [conformity assessment](docs/explanation/conformity-assessment.md).
+- Explanation: [standards used](docs/explanation/standards.md), [what the evaluations show](docs/explanation/what-the-evaluations-show.md), [cost](docs/explanation/cost.md), [banned word list](docs/explanation/banned-word-list.md), [conformity assessment](docs/explanation/conformity-assessment.md).
 
 ## Version
 
