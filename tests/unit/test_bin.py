@@ -4641,3 +4641,118 @@ class Release0120(unittest.TestCase):
         self.assertIn("the 0.12.0 text at 224e735", (ROOT / "README.md").read_text())
         source = (BIN / "run-evaluation.py").read_text()
         self.assertIn("10,523", source)
+
+
+class ReadmeForPeople(unittest.TestCase):
+    """Each number of the sections for a new reader is the number of its source."""
+
+    EXAMPLE = (
+        "tests/evaluation/results/2026-12-02-rules-0.12-lite/responses/"
+        "anthropic_claude-sonnet-5-5@medium/A1-s1.md"
+    )
+    PAGE = "docs/explanation/what-the-evaluations-show.md"
+
+    def setUp(self):
+        self.readme = (ROOT / "README.md").read_text()
+        self.learned = self.readme.split(
+            "\n## What the evaluation runs have taught us\n", 1
+        )[1].split("\n## ", 1)[0]
+
+    def test_the_first_screen_has_the_notice_the_example_and_the_steps(self):
+        lines = self.readme.splitlines()
+        for heading in ("## An answer under the rules", "## Try them in a few minutes"):
+            with self.subTest(heading=heading):
+                self.assertLess(lines.index(heading), 30)
+
+    def test_the_example_is_a_cut_of_the_stored_answer_and_passes_the_checker(self):
+        example = self.readme.split("\n## An answer under the rules\n", 1)[1]
+        example = example.split("\n## Try them", 1)[0]
+        block = example.split("```markdown\n", 1)[1].split("\n```", 1)[0]
+        answer = (ROOT / self.EXAMPLE).read_text()
+        self.assertIn(block, answer)
+        self.assertIn(f"({self.EXAMPLE})", example)
+        prompt = example.split("\n> ", 1)[1].split("\n", 1)[0]
+        tests = (ROOT / "tests/evaluation/evaluation-tests.md").read_text()
+        self.assertIn(f'"{prompt}"', tests)
+        result = subprocess.run(
+            [sys.executable, str(BIN / "deterministic-tests.py"), "--check"]
+            + [str(ROOT / self.EXAMPLE), "--tier", "full"],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertIn("End gives three actions", example)
+        self.assertEqual(json.loads(result.stdout)["actions"], 3)
+
+    def test_the_parts_of_an_answer_give_the_numbers_of_the_rules_file(self):
+        rules = RULES_PATH.read_text()
+        for words in (
+            "Two to four supporting points",
+            "MUST NOT exceed 20 words in instructions and 25 words",
+            "MUST contain three to five actions",
+            "likely (66 to 100%)",
+        ):
+            with self.subTest(words=words):
+                self.assertIn(words, rules)
+        selftest = rules.split("```text\n", 1)[1].split("\n", 1)[0]
+        self.assertEqual(selftest.count(" yes"), 10)
+        self.assertIn("a self-test of ten parts", self.readme)
+
+    def test_the_cost_of_the_choice_matches_the_file_and_the_form_run(self):
+        choice = self.readme.split("\n## When to use them, and when not\n", 1)[1]
+        choice = choice.split("\n## ", 1)[0]
+        size = RULES_PATH.stat().st_size
+        said = number_after(choice, r"about ([\d,]+) tokens of input")
+        self.assertAlmostEqual(said, size / 4, delta=size / 4 * 0.03)
+        form = (RESULTS / "2026-12-02-rules-0.12-form-results.md").read_text()
+        rules = float(re.search(r"\| Rules 0\.11 \|.*\| ([\d.]+) \|", form).group(1))
+        short = float(re.search(r"\| Short control \|.*\| ([\d.]+) \|", form).group(1))
+        self.assertEqual(round(rules / short), 10)
+        self.assertIn("about ten times", choice)
+        self.assertIn(f"{rules} USD against {short} USD", choice)
+
+    def test_the_runs_use_six_executors_and_two_judges(self):
+        pairs = json.loads((ROOT / "tests/evaluation/pairs.json").read_text())
+        main = [
+            pair
+            for provider in pairs["providers"].values()
+            for pair in provider["pairs"]
+            if pair.get("main")
+        ]
+        self.assertEqual(len(main), 6)
+        self.assertTrue(all("judge" in p and "second_judge" in p for p in main))
+        self.assertIn("six executor models", self.learned)
+        self.assertIn("Two judges", self.learned)
+
+    def test_each_number_of_the_learned_section_is_in_its_linked_source(self):
+        claims = {
+            "2026-11-01-wording-results.md": ["12% to 78%"],
+            self.PAGE: ["60% to 65%", "25 bytes smaller", "0.3%"],
+            "2026-11-03-factored-selftest-results.md": ["37 of 107"],
+            "2026-11-05-structure-repair-results.md": ["10 of 12", "3 of 12"],
+            "2026-11-07-p5-repair-results.md": ["26 of 27", "8 of 27"],
+            "2026-11-05-judge-trust-results.md": [
+                "24 judged actions",
+                "-0.20",
+                "-0.40",
+                "19 of 24 rows",
+                "7 of those 19",
+            ],
+            "2026-12-02-rules-0.10-control-results.md": ["51.4%", "46.5%", "42.7%"],
+            "2026-12-02-rules-0.12-lite-results.md": [
+                "17 of 18",
+                "16 of 18",
+                "14 of 18",
+                "2 of 36",
+            ],
+        }
+        for name, numbers in claims.items():
+            path = ROOT / name if name == self.PAGE else RESULTS / name
+            link = name if name == self.PAGE else f"tests/evaluation/results/{name}"
+            self.assertIn(f"]({link}", self.learned, name)
+            source = path.read_text()
+            for number in numbers:
+                with self.subTest(source=name, number=number):
+                    self.assertIn(number, self.learned)
+                    self.assertIn(number, source)
