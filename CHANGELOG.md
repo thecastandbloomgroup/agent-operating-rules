@@ -11,6 +11,21 @@ Each commit subject is a [Conventional Commit 1.0.0](https://www.conventionalcom
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-02
+
+Two changes alter the shape of a response: the self-test is one line, and the rules have two tiers. Both are breaking, so the minor version rises from 0.11 to 0.12.
+
+These parts of the change brief of 2 December are not in this version, and come later:
+
+- change 9, a check after the last write, with a sandbox run of P5;
+- change 10, a measure of the domain label by two human markers and a judge of another provider;
+- change 11, 20 trials for each model in the thin cells of the cognitive and affective tables;
+- the three new evaluations Remember, Create and Characterization;
+- the cost of a whole session against the short control, because run R1 measured only the cost per response;
+- a judged run of 0.12.0, because runs R1 and R2s have no judge.
+
+The lite tier has an open risk. In run R2s, 2 of 36 answers to prompts A1 and A2 that need the full tier came back as one short paragraph. Both are answers of GPT-6.1 Sol to prompt A2, an action that cannot be taken back.
+
 ### Added
 
 - A clarity override in the rules, Section 0 item 2. Five triggers get plain full sentences: a security warning, an action that cannot be taken back, a confused user, steps that a short form could put out of order, and text that the agent persists outside the chat, such as a file, a commit or a document. Each trigger names the part of the request or the response that shows it. In a part with a trigger, a sentence can say what the agent will do, did, will not do, or cannot do. Section 4.4 items 3 and 5 do not ban it. Stance, care and opinion stay banned, such as "I think", and no other rule is suspended. Persisted text follows first the format and conventions of its file and project. Section 4 applies only to its prose for a person, and the convention of the project wins over it. Sections 3 and 7 never apply to persisted text. The precedence items after item 1 move down by one. The rule count stays at 71, because the merge of 3.3 into 7 pays for the item. The checker `bin/deterministic-tests.py` does not change. Its list bans no sentence that the override permits, and a judge grades the override. The rules file grows by 1,287 bytes, to about 4,500 tokens.
@@ -59,6 +74,9 @@ Each commit subject is a [Conventional Commit 1.0.0](https://www.conventionalcom
 
 ### Fixed
 
+- `task eval:plan` estimates 6,000 output tokens for an executor call, not 3,000. An executor call of arm 0.11 of run R1 wrote 5,894 on average. So the old estimate gave 4.10 USD for an arm that cost 6.35 USD.
+- `bin/score-arms.py` counts the answers of an arm with no `script-checks.csv` from its `scores.csv`. Before, the result said `"answers": 0` for such an arm.
+- `run.json` of a sandbox run of `bin/run-psychomotor.py` names `selftest_form` and `lite_tier`, as a run of `bin/run-evaluation.py` does. Before, a sandbox run of a rules text before its release was scored by the form of its version line.
 - `bin/script-checks.py` scores the self-test of rules 0.11. Before, it read only count lines that 0.11 removed, so each 0.11 answer had no scored line and failed SELFTEST and Evaluate. It now compares the counts of questions, assumptions and actions, and the yes/no line on the domain labels, with its own counts. The References line is not scored, because a source cited by name has no list entry to count. In the 0.11.0 run of 288 answers, 232 self-tests are right.
 - `tests/evaluation/item-labels.yaml` parses as YAML. One check of SELFTEST had double quotes inside double quotes.
 - `bin/run-evaluation.py` asks a judge again when its judgment fails the check, for example a score of 3. The limit of tries and the wait are the same as for a provider error. Anthropic cannot take the range of a score in the schema. So 2 of 864 calls failed with no second try, and `evaluate:report` exited with 1. A call that fails its last try is still a failed call. Each try counts in the tokens and the cost of the call. The new column `tries` of `calls.csv` gives the number of tries.
@@ -306,6 +324,7 @@ Each commit subject is a [Conventional Commit 1.0.0](https://www.conventionalcom
 [0.1.0]: https://gitlab.com/thecastandbloomgroup/private/agent-operating-rules/-/tags/v0.1.0
 [0.10.0]: https://gitlab.com/thecastandbloomgroup/private/agent-operating-rules/-/compare/v0.9.0...v0.10.0
 [0.11.0]: https://gitlab.com/thecastandbloomgroup/private/agent-operating-rules/-/compare/v0.10.0...v0.11.0
+[0.12.0]: https://gitlab.com/thecastandbloomgroup/private/agent-operating-rules/-/compare/v0.11.0...v0.12.0
 [0.2.0]: https://gitlab.com/thecastandbloomgroup/private/agent-operating-rules/-/compare/v0.1.0...v0.2.0
 [0.2.1]: https://gitlab.com/thecastandbloomgroup/private/agent-operating-rules/-/compare/v0.2.0...v0.2.1
 [0.2.2]: https://gitlab.com/thecastandbloomgroup/private/agent-operating-rules/-/compare/v0.2.1...v0.2.2
@@ -319,4 +338,4 @@ Each commit subject is a [Conventional Commit 1.0.0](https://www.conventionalcom
 [0.8.1]: https://gitlab.com/thecastandbloomgroup/private/agent-operating-rules/-/compare/v0.8.0...v0.8.1
 [0.8.2]: https://gitlab.com/thecastandbloomgroup/private/agent-operating-rules/-/compare/v0.8.1...v0.8.2
 [0.9.0]: https://gitlab.com/thecastandbloomgroup/private/agent-operating-rules/-/compare/v0.8.2...v0.9.0
-[unreleased]: https://gitlab.com/thecastandbloomgroup/private/agent-operating-rules/-/compare/v0.11.0...main
+[unreleased]: https://gitlab.com/thecastandbloomgroup/private/agent-operating-rules/-/compare/v0.12.0...main

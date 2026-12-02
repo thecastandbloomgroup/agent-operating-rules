@@ -188,9 +188,11 @@ def main(argv):
 
     def describe(arm):
         rows = arm["rows"] or arm["scores"]
+        # With no script-checks.csv, count the answers that the judges scored.
+        answers = len(arm["rows"]) or len({r.get("response_file") for r in rows})
         return {
             "run": arm["dir"],
-            "answers": len(arm["rows"]),
+            "answers": answers,
             "rules_version": rows[0]["rules_version"] if rows else None,
         }
 

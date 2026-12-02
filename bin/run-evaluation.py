@@ -72,7 +72,9 @@ POLL_SECONDS = 5
 POLL_LIMIT = 3600
 PENDING = ("queued", "in_progress")
 # Tokens of one call, for the --plan estimate only. Each call logs its real cost.
-ESTIMATE = {"executor": (6000, 3000), "judge": (12000, 6000)}
+# An executor call of arm 0.11 of run R1 (2026-12-02) wrote 5,894 output tokens on
+# average, so 3,000 gave 4.10 USD for an arm that cost 6.35 USD. 6,000 covers it.
+ESTIMATE = {"executor": (6000, 6000), "judge": (12000, 6000)}
 CALL_FIELDS = [
     "provider",
     "role",

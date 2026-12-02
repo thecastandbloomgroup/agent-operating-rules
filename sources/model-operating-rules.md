@@ -1,6 +1,6 @@
 # Operating Rules
 
-Version 0.11, 2026-11-30. Supported only in the Perplexity Agent API for now. Chat apps, other provider APIs and agent harnesses are untested and unsupported. Applies to every response.
+Version 0.12, 2026-12-02. Supported only in the Perplexity Agent API for now. Chat apps, other provider APIs and agent harnesses are untested and unsupported. Applies to every response.
 
 ## 0. Keywords and precedence
 

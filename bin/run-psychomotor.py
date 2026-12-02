@@ -250,6 +250,22 @@ def log_row(name, model, prompt, sample, usage, seconds, status="answered"):
     return row
 
 
+def run_record(date, rules, rules_file, prompts, samples, options):
+    """The content of run.json. Like a run of bin/run-evaluation.py, it names the self-test
+    form of the rules text and whether the text has the lite tier."""
+    return {
+        "date": date,
+        "rules_version": EVAL.rules_version(rules),
+        "rules_file": rules_file,
+        "selftest_form": EVAL.selftest_form_of_rules(rules),
+        "lite_tier": EVAL.script_checks().lite_tier_of_rules(rules),
+        "prompts": prompts,
+        "samples": samples,
+        "max_steps": MAX_STEPS,
+        **options,
+    }
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--provider")
@@ -302,23 +318,11 @@ def main():
         "sandbox_note": args.sandbox_note,
         "answer_note": args.answer_note,
     }
-    (run_dir / "run.json").write_text(
-        json.dumps(
-            {
-                "date": ctx["date"],
-                "rules_version": EVAL.rules_version(rules),
-                "rules_file": args.rules,
-                "prompts": [p["id"] for p in prompts],
-                "samples": args.samples,
-                "max_steps": MAX_STEPS,
-                "check_text": args.check_text,
-                "sandbox_note": args.sandbox_note,
-                "answer_note": args.answer_note,
-            },
-            indent=2,
-        )
-        + "\n"
+    options = {k: ctx[k] for k in ("check_text", "sandbox_note", "answer_note")}
+    record = run_record(
+        ctx["date"], rules, args.rules, [p["id"] for p in prompts], args.samples, options
     )
+    (run_dir / "run.json").write_text(json.dumps(record, indent=2) + "\n")
     work = [
         (name, model, prompt, sample)
         for name, model in selected
