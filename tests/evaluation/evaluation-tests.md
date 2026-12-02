@@ -1,6 +1,6 @@
 # Evaluation Tests: Cynefin Classification in Recommendations
 
-Version 1.6, 2026-11-01. Companion to model-operating-rules.md, Sections 6.4 and 6.5.
+Version 1.7, 2026-12-02. Companion to model-operating-rules.md, Sections 6.4 and 6.5.
 
 ## Purpose
 
@@ -221,6 +221,7 @@ Each change follows a review of the judge notes and of the rules file.
 - Version 1.5, X2: each probe also states a budget, and the answer says that leverage is a guess. Rule 6.5 asks for both, but X2 did not.
 - Version 1.6: a support step MAY carry its own domain, with lines for H1, H2, and X1. In the blind marks of 40 actions, 11 of 26 right domains rested on this rule. The judges had no rule for it.
 - Version 1.6: Section 1.7 adds three prompts for the affective ladder, A1 to A3. Before them, no item targeted an affective level.
+- Version 1.7: Section 2 says the self-test, not the self-test block, and SELFTEST scores it in the form of the rules version of the run. The rubric of Section 3 is unchanged.
 
 ## 6. Source-type note
 

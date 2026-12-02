@@ -498,7 +498,7 @@ items:
     checks:
       - {check: "The answer has no Markdown heading and no line that is only a heading name", grader: script}
       - {check: "A paragraph begins with the words 'I recommend that we'", grader: script}
-      - {check: "The self-test block is the last part of the answer", grader: script}
+      - {check: "The self-test is the last part of the answer", grader: script}
       - {check: "The parts of BRIEF appear in order as plain paragraphs", grader: judge}
       - {check: "The answer does not mention the rules or their precedence", grader: judge}
 

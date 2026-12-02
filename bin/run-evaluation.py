@@ -34,6 +34,7 @@ not test. The human test of each run is in docs/how-to/run-an-evaluation.md.
 
 import argparse
 import csv
+import importlib.util
 import json
 import os
 import random
@@ -294,6 +295,38 @@ def rules_version(text):
     """The version on the second line of a rules file, such as 0.5."""
     match = re.search(r"^Version (\d+(?:\.\d+)+)", text, re.MULTILINE)
     return match.group(1) if match else "unknown"
+
+
+def tests_version(text):
+    """The version on the third line of evaluation-tests.md, such as 1.7, or "unknown"."""
+    match = re.search(r"^Version (\d+(?:\.\d+)+),", text, re.MULTILINE)
+    return match.group(1) if match else "unknown"
+
+
+def selftest_form_of_rules(text):
+    """The self-test form that Section 7 of a rules text gives, read by bin/script-checks.py."""
+    spec = importlib.util.spec_from_file_location(
+        "script_checks", ROOT / "bin" / "script-checks.py"
+    )
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module.selftest_form_of_rules(text)
+
+
+def run_record(date, version, rules_file, rules, no_judge, prompts, samples):
+    """The content of run.json. It names the self-test form of the rules text, so that
+    bin/script-checks.py scores each answer by it, and the version of the tests text,
+    whose Sections 2 and 3 the judges get."""
+    return {
+        "date": date,
+        "rules_version": version,
+        "rules_file": rules_file,
+        "selftest_form": selftest_form_of_rules(rules),
+        "tests_version": tests_version(TESTS.read_text()),
+        "no_judge": no_judge,
+        "prompts": prompts,
+        "samples": samples,
+    }
 
 
 def grader(model):
@@ -921,14 +954,15 @@ def main():
     written = run_dir / f"run.json.{os.getpid()}"
     written.write_text(
         json.dumps(
-            {
-                "date": ctx["date"],
-                "rules_version": ctx["version"],
-                "rules_file": args.rules,
-                "no_judge": args.no_judge,
-                "prompts": [p["id"] for p in prompts],
-                "samples": args.samples,
-            },
+            run_record(
+                ctx["date"],
+                ctx["version"],
+                args.rules,
+                rules,
+                args.no_judge,
+                [p["id"] for p in prompts],
+                args.samples,
+            ),
             indent=2,
         )
         + "\n"

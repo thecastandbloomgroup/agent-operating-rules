@@ -87,7 +87,9 @@ def trials(run_dir):
                 if r["prompt_id"] not in AFFECTIVE:
                     out.append((m, "cognitive", "Apply", yes("language")))
                     out.append((m, "cognitive", "Apply", yes("all_labelled")))
-                    out.append((m, "cognitive", "Evaluate", judged_right(r)))
+                    # A run whose rules have no self-test (form none) has no Evaluate trial.
+                    if r.get("selftest_right") != "":
+                        out.append((m, "cognitive", "Evaluate", judged_right(r)))
     path = run_dir / "tool-checks.csv"
     if path.exists():
         with path.open() as f:
