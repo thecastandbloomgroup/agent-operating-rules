@@ -2734,16 +2734,126 @@ class OneLineSelfTest(unittest.TestCase):
         self.assertTrue(row["structure"])
 
     # Invariant 3: an earlier version is scored by the form of its own version.
-    def test_the_form_follows_the_rules_version_of_the_run(self):
+    def test_the_form_follows_the_rules_version_of_a_run_with_no_recorded_form(self):
         form = self.checks.selftest_form
         self.assertEqual(
             [form(v) for v in ("0.4", "0.7.3", "0.10", "0.11", "0.11.0")],
             ["lines", "lines", "lines", "0.11", "0.11"],
         )
-        self.assertEqual(
-            [form(v) for v in ("0.12", "0.12.0", "1.0", None, "unknown")],
-            ["one-line"] * 5,
+        self.assertEqual([form(v) for v in ("0.12", "0.12.0", "1.0")], ["one-line"] * 3)
+
+    def test_a_version_text_that_is_no_version_stops_with_an_error(self):
+        for version in ("", "garbage", "v0.11", None, "unknown"):
+            with self.subTest(version=version):
+                with self.assertRaises(ValueError):
+                    self.checks.selftest_form(version)
+                meta = {} if version is None else {"rules_version": version}
+                path = self.answer(ONE_LINE_ANSWER, "0.12.0", run=f"odd{version}")
+                (path.parents[2] / "run.json").write_text(json.dumps(meta))
+                with self.assertRaises(ValueError):
+                    self.checks.score(path)
+
+    # Review M1: the form comes from the rules text that the run used.
+    def test_the_form_is_read_from_section_7_of_the_rules_text(self):
+        of = self.checks.selftest_form_of_rules
+        self.assertEqual(of(RULES_PATH.read_text()), "one-line")
+        self.assertEqual(of(CONTROL_RULES.read_text()), "lines")
+        block_0_11 = SELFTEST_0_11.replace("Questions asked: 1", "Questions asked: <n>")
+        rules = RULES_PATH.read_text()
+        section_7 = re.search(r"(?s)## 7\. Self-test.*?```\n.*?```\n", rules).group(0)
+        text_0_11 = rules.replace(
+            section_7,
+            "## 7. Self-test\n\nThe last part of every response MUST be this block:\n\n"
+            + block_0_11,
         )
+        self.assertEqual(of(text_0_11), "0.11")
+        self.assertEqual(of("Answer first, concisely."), "none")
+
+    def test_the_run_record_names_the_self_test_form_and_the_tests_version(self):
+        record = EVAL.run_record(
+            "2026-12-02",
+            "0.11.0",
+            str(RULES_PATH),
+            RULES_PATH.read_text(),
+            False,
+            [],
+            1,
+        )
+        self.assertEqual(record["rules_version"], "0.11.0")
+        self.assertEqual(record["selftest_form"], "one-line")
+        self.assertEqual(record["tests_version"], "1.7")
+        control = EVAL.run_record(
+            "2026-12-02", "unknown", "short.md", "Answer first, concisely.", True, [], 1
+        )
+        self.assertEqual(control["selftest_form"], "none")
+
+    def test_a_one_line_text_stamped_0_11_0_scores_right_by_its_recorded_form(self):
+        path = self.answer(ONE_LINE_ANSWER, "0.11.0")
+        (path.parents[2] / "run.json").write_text(
+            json.dumps({"rules_version": "0.11.0", "selftest_form": "one-line"})
+        )
+        row = self.checks.score(path)
+        self.assertTrue(row["structure"])
+        self.assertEqual((row["selftest_lines"], row["selftest_right"]), (10, True))
+        _, rows = self.checks.score_run(path.parents[2])
+        self.assertTrue(rows[0]["selftest_right"])
+
+    def test_a_run_with_no_self_test_section_has_no_self_test_score(self):
+        path = self.answer(ONE_LINE_ANSWER.replace(SELFTEST_LINE, ""), "0.11.0")
+        run = path.parents[2]
+        (run / "run.json").write_text(
+            json.dumps({"rules_version": "unknown", "selftest_form": "none"})
+        )
+        row = self.checks.score(path)
+        self.assertEqual(
+            (row["selftest_lines"], row["selftest_right"], row["selftest_last"]),
+            (0, "", ""),
+        )
+        self.assertTrue(row["structure"])
+        meta, rows = self.checks.score_run(run)
+        self.assertIn("not scored", self.checks.table(meta, rows))
+        ladder = load("ladder-scores.py")
+        self.assertEqual(
+            [lv for _, _, lv, _ in ladder.trials(run) if lv == "Evaluate"], []
+        )
+
+    # Review M2: one sentence allows the three values of alternative, and the checker agrees.
+    def test_only_alternative_may_say_not_applicable(self):
+        self.assertIn(
+            'Each value is yes or no, and alternative can also be "not applicable".',
+            rules_section(7),
+        )
+        text = ONE_LINE_ANSWER.replace("transitions yes", "transitions not applicable")
+        row = self.checks.score(self.answer(text, "0.12.0"))
+        self.assertEqual(row["selftest_wrong"], "transitions")
+
+    # Review M3: the changed judge text has a new tests version, and the pages say so.
+    def test_the_evaluation_tests_are_version_1_7_with_a_history_line(self):
+        tests = (ROOT / "tests/evaluation/evaluation-tests.md").read_text()
+        self.assertIn("\nVersion 1.7, ", tests)
+        self.assertRegex(tests, r"\n- Version 1\.7: Section 2 [^\n]*self-test")
+        self.assertEqual(EVAL.tests_version(tests), "1.7")
+        howto = (ROOT / "docs/how-to/run-an-evaluation.md").read_text()
+        self.assertRegex(howto, r"tests version 1\.7[^\n]*judge")
+
+    # Review, low: the labels parse, and no text calls the self-test a block.
+    def test_item_labels_parse(self):
+        text = (ROOT / "tests/evaluation/item-labels.yaml").read_text()
+        try:
+            import yaml
+        except ImportError:  # the test job has only the standard library
+            for line in text.splitlines():
+                if line.strip().startswith("- {check: "):
+                    # Each value of a flow mapping is one quoted string or one word.
+                    field = r'\w+: (?:"[^"]*"|[\w-]+)'
+                    self.assertRegex(line.strip(), rf"^- \{{{field}(?:, {field})*\}}$")
+        else:
+            self.assertIn("items", yaml.safe_load(text))
+
+    def test_no_text_calls_the_self_test_a_block(self):
+        for path in ("bin/script-checks.py", "tests/evaluation/item-labels.yaml"):
+            with self.subTest(path=path):
+                self.assertNotIn("self-test block", (ROOT / path).read_text().lower())
 
     def test_a_0_11_self_test_is_scored_by_its_counts_and_its_label_line(self):
         row = self.checks.score(self.answer(ANSWER_0_11, "0.11.0"))
