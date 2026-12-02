@@ -13,21 +13,34 @@ Each commit subject is a [Conventional Commit 1.0.0](https://www.conventionalcom
 
 ### Added
 
+- `bin/deterministic-tests.py` counts the questions, the assumptions and the actions in End of a response, as `questions`, `assumptions` and `actions`, beside `ref_entries`. With `--check`, a response with more than three questions (2.2) or with fewer than three or more than five actions (6.1) fails. A file with no End heading is not a response, so no page of the documentation fails on these counts.
+
 - A platform notice. The rules are supported only in the Perplexity Agent API for now. Chat apps, other provider APIs and agent harnesses are untested and unsupported. The README, the header of the rules file, the install page and the output of `install.sh` say so. The installer prints the notice for each target. The version line of the rules file still starts with `Version 0.11,`, so the installer reads the version as before.
+
 - A judged control of rules 0.10. `RULES_FILE` of `task eval`, `task eval:provider` and the evaluate job of CI installs another rules file. The file `tests/evaluation/results/2026-12-02-rules-0.10-control-plan/rules-0.10.md` is the rules text of tag `v0.10.0`. Each row of the control names rules version 0.10. With no `RULES_FILE`, a run sends the same calls as before.
+
 - `bin/score-arms.py` has the mark `judged-pass`. It compares the share of judgments that pass in `scores.csv` of two runs, with a 95% interval. The plan of the 0.10 control uses it.
+
 - `bin/run-evaluation.py --fresh`, and `FRESH=true` of the tasks and the evaluate job, ask again for each call of a run that has results.
 
 ### Changed
 
+- **Breaking:** the self-test is one line with no count: `Self-test: assumptions logged yes, evidence yes, ...`, with ten yes/no fields. Each field names its rule in Section 7. The checker counts what the model counted before: questions, assumptions, references and actions. Section 3.3 is merged into the lead of Section 3 and into Section 7. No other file names Section 3.3. The script `bin/script-checks.py` scores each answer by the self-test form of the rules version of its run: up to 0.10, 0.11, or from 0.12. So no stored result changes: 4,574 stored answers keep each score. The rate "self-test counts right" is now "self-test right".
+
 - The README says what the evaluation page and the code say. The section on the test harness keeps one harness, the Perplexity Agent API. It describes three setups with their scripts: a single call, a sandbox run, and a run with a second turn. A sandbox run has four file tools and up to 12 API steps. The section gives the rules versions that each result covers. The blanket sentences on no tools and no earlier messages are gone. The section Dependencies says what the sandbox runs need. The new section Cost notes gives the size of the rules file and of the tool schemas. The Documentation section links the evaluation page.
+
 - `docs/explanation/cost.md` gives the size of rules 0.11, about 4,100 tokens, and no longer lists a References list of 350 tokens. The evaluation page says that the 5,000 tokens of its token section were the size when it was written.
+
 - Four sentences no longer say the opposite of the notice. The README no longer says that the author installs the rules on every LLM from any provider. It no longer says that an agent SHOULD run the installer for its own harness. The header of the rules file no longer says "Provider neutral". The install page says "Per target", not "Per provider".
+
 - A second try of a provider in a run folder asks only for the calls that failed or are absent, and keeps each good result. Before, the runner refused the folder. A retried evaluate job gets its earlier results from a cache of the job. On 2 December, the retry of openai sent 48 new answers where 9 had failed. A call that is asked again stays in the file with the status `replaced`, so its cost counts. The new column `origin` of `calls.csv` gives `new` or `kept`.
+
 - `bin/run-evaluation.py --merge` exits with 1 when the scores of a run folder have more than one rules version. A second try with another rules file is refused.
 
 ### Fixed
 
+- `bin/script-checks.py` scores the self-test of rules 0.11. Before, it read only count lines that 0.11 removed, so each 0.11 answer had no scored line and failed SELFTEST and Evaluate. It now compares the counts of questions, assumptions and actions, and the yes/no line on the domain labels, with its own counts. The References line is not scored, because a source cited by name has no list entry to count. In the 0.11.0 run of 288 answers, 232 self-tests are right.
+- `tests/evaluation/item-labels.yaml` parses as YAML. One check of SELFTEST had double quotes inside double quotes.
 - `bin/run-evaluation.py` asks a judge again when its judgment fails the check, for example a score of 3. The limit of tries and the wait are the same as for a provider error. Anthropic cannot take the range of a score in the schema. So 2 of 864 calls failed with no second try, and `evaluate:report` exited with 1. A call that fails its last try is still a failed call. Each try counts in the tokens and the cost of the call. The new column `tries` of `calls.csv` gives the number of tries.
 
 ## [0.11.0] - 2026-11-30

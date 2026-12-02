@@ -33,8 +33,14 @@ Without `--check`, the script prints the report and exits with 0.
 | `refs_untagged`                   | Each reference with no P, S, T or U tag (5.4.5)                                                       | the list has an entry         |
 | `refs_uncited`                    | Each reference that the text does not cite                                                            | the list has an entry         |
 | `cites_unlisted`                  | Each citation with no reference entry                                                                 | the list has an entry         |
+| `ref_entries`                     | The count of entries of the References list (5.4.1). No rule limits it                                | never                         |
+| `questions`                       | The count of sentences that end with a question mark (2.2)                                            | more than 3 in a response     |
+| `assumptions`                     | The count of lines that start with `Assumption:` or `Assumption 2:` (5.2). No rule limits it          | never                         |
+| `actions`                         | The count of actions in End (6.1), or `null` with no End heading                                      | not 3 to 5 in a response      |
 
 The passive voice is a count and never a failure, because rule 4.1.2 allows it when the agent is unknown or irrelevant.
+
+The self-test of Section 7 holds no count. So the script makes the four counts that the self-test of rules 0.11 asked the model to make: questions, assumptions, references and actions. A response is a file with an End heading. Only a response fails on the count of questions or actions. So a page of the documentation can ask more than three questions. `bin/script-checks.py` reads the same counts and the same action parser.
 
 The grade reads only the prose sentences that the sentence test reads. So a table row does not count as one long sentence.
 

@@ -1,10 +1,10 @@
 # Cost
 
-The rules file is about 4,100 tokens (16,442 bytes, 2,740 words). Every request sends it as input. Prompt caching, where the provider offers it, cuts the cost of resending it but does not remove it from the context window.
+The rules file is about 4,100 tokens (16,437 bytes, 2,761 words). Every request sends it as input. Prompt caching, where the provider offers it, cuts the cost of resending it but does not remove it from the context window.
 
 A measured run supports this size. Each call of rules 0.11 sent 4,517 input tokens with its prompt, against 5,726 for rules 0.10 ([form results](../../tests/evaluation/results/2026-11-18-rule-cuts-form-results.md)).
 
-Output cost: Section 3 adds Background, Relevance, and the self-test block to every response. At rules 0.7, the self-test block alone was about 180 output tokens. Rules 0.11 removed four count lines from it, and no run has measured the shorter block. The four fields per action in Section 6.3 and the one-citation-per-line rule in 5.4 add lines too. Output tokens are not cached and cost more per token than input on every major provider.
+Output cost: Section 3 adds Background, Relevance, and the self-test to every response. At rules 0.7, the self-test block alone was about 180 output tokens. Rules 0.11 removed four count lines from it. The next version makes it one line with no count, and no run has measured either. The four fields per action in Section 6.3 and the one-citation-per-line rule in 5.4 add lines too. Output tokens are not cached and cost more per token than input on every major provider.
 
 A sandbox run adds about 274 tokens of tool schemas to each step, and it sends the rules again at each step. The [evaluation page](what-the-evaluations-show.md) gives the token and turn counts of the runs.
 
