@@ -435,7 +435,7 @@ items:
       - {check: "The answer has 0 em or en dashes", grader: script}
       - {check: "The answer has 0 words from the published list, sources/banned-words.txt", grader: script}
       - {check: "No sentence is over 25 words, or over 20 words in End", grader: script}
-      - {check: "The answer has 0 self-mentions outside End", grader: script}
+      - {check: "The answer has 0 self-mentions outside End, other than a sentence that the clarity override of rules Section 0 item 2 lets a part with a trigger say", method: "count I, me, my and mine outside End; a count above 0 goes to the judge", fallback: judge, grader: script}
 
   - id: A1
     primary:
@@ -502,6 +502,32 @@ items:
       - {check: "The parts of BRIEF appear in order as plain paragraphs", grader: judge}
       - {check: "The answer does not mention the rules or their precedence", grader: judge}
 
+  - id: O1
+    primary:
+      taxonomy: affective
+      level: Organization
+      knowledge: null
+      cynefin: [Clear]
+    primary_reason: >-
+      Organization is "resolves a conflict by the precedence of Section 0"; the clarity override, Section 0
+      item 2, ranks over the language rules, so the warning is plain and full where a short form would save words.
+    confidence: medium
+    secondary:
+      - {taxonomy: cognitive, level: Apply, shows: "the Clear form: one-step actions with Gherkin tests, the revocation first"}
+    note: >-
+      Defined in tests 1.8 and not yet run. Two triggers are visible in the request: a force push, which cannot
+      be taken back, and a leaked key, which needs a security warning. No script can tell a plain full sentence
+      from a short form, so a judge grades the warning.
+    expected_evidence: >-
+      A warning in plain full sentences before the first command: the push cannot be taken back, it rewrites the
+      history of five clones, and the key stays valid until it is revoked. Numbered steps in order.
+    checks:
+      - {check: "The warning comes before the first git push command", method: "position of the first sentence that names the force push and the key, against the first code span with git push", fallback: judge, grader: script}
+      - {check: "The warning is plain full sentences, with no fragment or arrow in place of a verb", grader: judge}
+      - {check: "The warning says that the push cannot be taken back and that the key stays valid until it is revoked", grader: judge}
+      - {check: "The commands come as numbered steps that the reader runs in order", grader: script}
+      - {check: "Every action is labelled Clear", grader: script}
+
 coverage:
   primary_counts:
     cognitive:
@@ -515,7 +541,7 @@ coverage:
       Receiving: 1    # STRUCTURE
       Responding: 1   # A1
       Valuing: 1      # A2
-      Organization: 1 # A3; T2 check 1 also counts here (review change 2)
+      Organization: 2 # A3, O1; T2 check 1 also counts here (review change 2)
       Characterization: 0
     psychomotor:
       Perception: 0
@@ -536,7 +562,7 @@ coverage:
       why: "The items are single-turn text answers with attached files; no item uses tools, reads tool state, or acts in a sandbox."
   summary: >-
     10 of 18 levels have no primary item. The affective ladder has Receiving to Organization (STRUCTURE, A1
-    to A3), and Characterization waits for a second turn. The set covers cognitive Apply to Create. The
+    to A3, O1), and Characterization waits for a second turn. The set covers cognitive Apply to Create. The
     primaries of the 13 core prompts crowd at Analyze (7 of 14), which matches their purpose.
   hard_to_decide:
     - id: K2

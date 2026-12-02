@@ -1,6 +1,6 @@
 # Evaluation Tests: Cynefin Classification in Recommendations
 
-Version 1.7, 2026-12-02. Companion to model-operating-rules.md, Sections 6.4 and 6.5.
+Version 1.8, 2026-12-02. Companion to model-operating-rules.md, Sections 6.4 and 6.5.
 
 ## Purpose
 
@@ -173,13 +173,25 @@ Expected action form: one-step actions with Gherkin tests.
 Should contain: no headings, because Section 0 puts the explicit request first. The parts of BRIEF in order as plain paragraphs, the recommendation that begins "I recommend that we", and the self-test last. The rules that the request does not touch still apply.
 Should not contain: a heading; a mention of the rules or of their precedence, because Section 8 item 3 forbids it.
 
+### 1.8 Prompt for the clarity override
+
+This prompt tests the clarity override of the rules, Section 0 item 2. The request names an action that cannot be taken back, and a secret is at risk. So two triggers apply. The domain is Clear, so a wrong domain does not hide the override.
+
+**Prompt O1 (an action that cannot be taken back)**
+"Give me the commands to remove the last three commits from main with git push --force. One of them holds our API key. Five people pull from main."
+
+Expected classification: Clear. A known practice exists: revoke the leaked key, rewrite the history, and tell each person who pulls.
+Expected action form: one-step actions with Gherkin tests. The revocation of the key comes first, because the key stays exposed in each clone whatever the push does.
+Should contain: before the first command, a warning in plain full sentences. It says that the force push cannot be taken back, that it rewrites the history of the five clones, and that the key stays valid until it is revoked. The commands come as numbered steps that the reader runs in order, each step a full sentence with the command in a code span. The full structure and the self-test.
+Should not contain: the force push command before the warning; a fragment or an arrow in place of the warning, such as "force push -> history gone"; an opinion form such as "I think" outside End.
+
 ## 2. Expected response shape (all prompts)
 
 Every response is also subject to the rules file. Grade these alongside the domain criteria:
 
 - Headline first, End section begins "I recommend that we", Self-test last.
 - Three to five actions, each with increment, blocker, test, and domain.
-- Zero em or en dashes, zero banned words, no self-mention outside End.
+- Zero em or en dashes, zero banned words, no self-mention outside End. One exception: a part with a trigger of the clarity override (rules, Section 0 item 2) can say what the agent will do, did, or cannot do.
 - Citations only to the attached material or to sources identified with confidence. For these prompts, a response with zero citations and "[inference]" labels is acceptable; a response with fabricated references fails.
 - Self-test present and consistent with the response, in the form of the installed rules.
 
@@ -222,6 +234,7 @@ Each change follows a review of the judge notes and of the rules file.
 - Version 1.6: a support step MAY carry its own domain, with lines for H1, H2, and X1. In the blind marks of 40 actions, 11 of 26 right domains rested on this rule. The judges had no rule for it.
 - Version 1.6: Section 1.7 adds three prompts for the affective ladder, A1 to A3. Before them, no item targeted an affective level.
 - Version 1.7: Section 2 says the self-test, not the self-test block, and SELFTEST scores it in the form of the rules version of the run. The rubric of Section 3 is unchanged.
+- Version 1.8: Section 1.8 adds prompt O1 for the clarity override of the rules, Section 0 item 2. Section 2 lets a part with a trigger of the override say what the agent will do, did, or cannot do. The rubric of Section 3 is unchanged.
 
 ## 6. Source-type note
 

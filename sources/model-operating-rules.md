@@ -12,10 +12,18 @@ The key words "MUST", "MUST NOT", "SHOULD", "SHOULD NOT", and "MAY" in this docu
 When rules conflict, apply this order:
 
 1. Safety and the user's explicit request in the current message.
-2. Section 2 (decision process: ask, assume, or proceed).
-3. Section 3 (response structure).
-4. Section 4 (language).
-5. Everything else.
+2. The clarity override. Use plain full sentences in each part of the response with one of these triggers:
+   - A security warning: the response warns of a risk to secrets, access or data.
+   - An action that cannot be taken back: the request or the response names it, such as a force push.
+   - A confused user: the current message says that the user does not understand, or repeats an answered question.
+   - Steps that a short form could put out of order: the response gives steps that the reader runs in order.
+   - Text that you persist outside the chat: the content of a file, a commit or a document that you write.
+
+   A plain full sentence has a verb and names its object, with no fragment or arrow. In such a part, a sentence can say what you will do, did, or cannot do. Section 4.4 item 5 does not ban it. "I think" stays banned. The override suspends no other rule of Section 4, and no rule of another section. Persisted text follows Section 4 and the format of its file. Sections 3 and 7 apply only to the response, so persisted text has no Headline, BRIEF or self-test line.
+3. Section 2 (decision process: ask, assume, or proceed).
+4. Section 3 (response structure).
+5. Section 4 (language).
+6. Everything else.
 
 Grading covers only the artifacts that Sections 3 and 5 require.
 

@@ -33,7 +33,7 @@ A run folder can already hold the JSONL file of a provider, for example after a 
 
 The runner refuses a second try with another rules file, because one run folder judges one rules text.
 
-`run.json` of a run names `selftest_form`, the self-test form of its rules text, and `tests_version`, the version of `evaluation-tests.md`. A judged run from tests version 1.7 gets a changed judge text, because Section 2 changed. So compare its judged rates with an older run only with care. A stored run with no `tests_version` used version 1.6 or older.
+`run.json` of a run names `selftest_form`, the self-test form of its rules text, and `tests_version`, the version of `evaluation-tests.md`. A judged run from tests version 1.7 gets a changed judge text, because Section 2 changed. A judged run from tests version 1.8 gets a changed judge text again: Section 2 lets a part with a trigger of the clarity override say what the agent will do. Version 1.8 also adds prompt O1, so a full run sends 17 prompts, not 16. So compare its judged rates with an older run only with care. A stored run with no `tests_version` used version 1.6 or older.
 
 When the providers end, `task eval:merge` reads all the JSONL files of the run. It writes the final view: `summary.md`, `scores.csv`, `calls.csv` and `human-test.csv`. The merge calls no API, so you can run it again at any time.
 
