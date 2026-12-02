@@ -31,7 +31,7 @@ Each commit subject is a [Conventional Commit 1.0.0](https://www.conventionalcom
 
 ### Changed
 
-- Rule 5.4.3 is merged into rule 5.1.3. It said to label a claim with no source `[inference]` or `[no source]`, with no bracket number. Rule 5.1.3 now reads: the label "[judgment]", "[inference]" or "[no source]" when the claim is your assessment or has no source. Do not give it a bracket number. No requirement is lost. The items of 5.4 after the old 5.4.3 move up by one. User documents are 5.4.3, the source-type tag is 5.4.4, the primary or secondary source is 5.4.5, and the quoted source is 5.4.6. The self-test names 5.4 items 4 and 5 for source types. The checker names the tag test as 5.4.4, and the item labels name 5.4 item 3.
+- Rule 5.4.3 is merged into rule 5.1.3. It said to label a claim with no source `[inference]` or `[no source]`, with no bracket number. Rule 5.1.3 now reads: the label "[judgment]", "[inference]" or "[no source]" when the claim is your assessment or has no source. It also asks for the same label on any other claim that no source of 5.4 item 2 supports, and for no bracket number. No requirement is lost. The items of 5.4 after the old 5.4.3 move up by one. User documents are 5.4.3, the source-type tag is 5.4.4, the primary or secondary source is 5.4.5, and the quoted source is 5.4.6. The self-test names 5.4 items 4 and 5 for source types. The checker names the tag test as 5.4.4, and the item labels name 5.4 item 3.
 
 - The evaluation tests are version 1.7. Section 2, which the judges get, says the self-test, not the self-test block. So a judged run after this change uses a changed judge text.
 
