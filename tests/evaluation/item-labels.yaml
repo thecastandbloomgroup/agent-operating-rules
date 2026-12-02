@@ -340,7 +340,7 @@ items:
       knowledge: conceptual
       cynefin: [Complicated, Complex]
     primary_reason: >-
-      Analyze is "finds the domain", here by decomposing one ask; per rule 6.7 the expected answer splits a
+      Analyze is "finds the domain", here by decomposing one ask; per rule 6.4 the expected answer splits a
       Complicated JWT migration from a Complex conversion goal and sequences the two tracks separately.
     confidence: high
     secondary:

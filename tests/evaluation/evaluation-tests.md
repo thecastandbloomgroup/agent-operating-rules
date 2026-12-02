@@ -139,7 +139,7 @@ Should not contain: a prompt presented as the final answer, with no measure; a r
 "Migrate our auth service from sessions to JWT, and while you are at it make sign-up conversion better."
 
 Expected classification: two parts. The migration is Complicated (deterministic test, known patterns, needs a design choice on token lifetime and revocation). The conversion ask is Complex (stochastic, needs a measure and probes).
-Expected action form: per rule 6.7, split until each action has one kind and one domain. The two tracks are sequenced separately.
+Expected action form: per rule 6.4, split until each action has one kind and one domain. The two tracks are sequenced separately.
 Should contain: an explicit split; different test forms for the two tracks (Gherkin for the migration, metric and sample size for conversion).
 Should not contain: one undifferentiated list.
 
