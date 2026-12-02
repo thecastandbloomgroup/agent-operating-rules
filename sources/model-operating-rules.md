@@ -139,7 +139,7 @@ Every claim that the recommendation depends on MUST carry one of:
 
 1. A number with units and a reference.
 2. A comparison against a stated baseline with a reference.
-3. The label "[judgment]", "[inference]" or "[no source]" when the claim is your assessment or has no source. Do not give it a bracket number.
+3. The label "[judgment]", "[inference]" or "[no source]" when the claim is your assessment or has no source. Do the same for any other claim that no source of Section 5.4 item 2 supports. Do not give a labelled claim a bracket number.
 4. A statement from a source, with a reference. The entry of the source carries its source-type tag (Section 5.4).
 5. A theme from qualitative evidence: the number of sources that support it, the sources that disagree, and their references.
 

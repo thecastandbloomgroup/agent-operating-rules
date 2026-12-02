@@ -332,6 +332,11 @@ def repair_message(parts, what="your answer"):
     return REPAIR_FRAME.format(what=what, parts="; ".join(parts))
 
 
+def _quote(text):
+    """Page text for a quoted place: one line, with no double quote that could close the quote."""
+    return " ".join(str(text).replace('"', "'").split())
+
+
 def _lines(items):
     """ "line 3" or "lines 3, 7" for the line numbers of the entries, without a repeat."""
     numbers = list(dict.fromkeys(str(i[0]) for i in items))
@@ -341,7 +346,7 @@ def _lines(items):
 def _listed(items, quote=True):
     """The entries as a list for a sentence, up to five, then the count of the rest."""
     items = list(dict.fromkeys(items))
-    shown = [f'"{i}"' if quote else str(i) for i in items[:5]]
+    shown = [f'"{_quote(i)}"' if quote else _quote(i) for i in items[:5]]
     if len(items) > 5:
         shown.append(f"{len(items) - 5} more")
     return ", ".join(shown)
@@ -349,7 +354,7 @@ def _listed(items, quote=True):
 
 def _long(R, limit):
     shown = "; ".join(
-        f'line {ln} has {n} words and starts "{start}"'
+        f'line {ln} has {n} words and starts "{_quote(start)}"'
         for ln, n, start in R["long_sentences"][:5]
     )
     more = len(R["long_sentences"]) - 5

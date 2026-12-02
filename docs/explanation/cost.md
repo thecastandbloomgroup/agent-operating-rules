@@ -1,6 +1,6 @@
 # Cost
 
-The rules file is about 4,400 tokens (17,658 bytes, 2,988 words). Every request sends it as input. Prompt caching, where the provider offers it, cuts the cost of resending it but does not remove it from the context window.
+The rules file is about 4,400 tokens (17,751 bytes, 3,006 words). Every request sends it as input. Prompt caching, where the provider offers it, cuts the cost of resending it but does not remove it from the context window.
 
 A measured run supports this size. Each call of rules 0.11 sent 4,517 input tokens with its prompt, against 5,726 for rules 0.10 ([form results](../../tests/evaluation/results/2026-11-18-rule-cuts-form-results.md)).
 

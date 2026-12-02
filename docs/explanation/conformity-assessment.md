@@ -14,7 +14,7 @@ ISO/IEC 17000 defines first-party conformity assessment as assessment of a produ
 | Citations numbered in order of first use (5.4.1)                     | yes, 1 to 15 | yes, 1   | none cited          |
 | One citation per rendered line (5.4.1)                               | yes          | yes      | n/a                 |
 | Blank line between reference entries (5.4.1)                         | yes          | yes      | n/a                 |
-| Every entry tagged P/S/T/U (5.4.5)                                   | yes          | yes      | n/a                 |
+| Every entry tagged P/S/T/U (5.4.4)                                   | yes          | yes      | n/a                 |
 | Entries listed but never cited                                       | 0            | 0        | n/a                 |
 
 Findings and fixes:
