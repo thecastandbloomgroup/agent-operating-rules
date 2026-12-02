@@ -3985,8 +3985,8 @@ class LiteTier(unittest.TestCase):
     def test_a_closed_list_of_requests_selects_the_tier_and_others_select_none(self):
         three = rules_section(3)
         self.assertIn(
-            'A request in the current message for "no headings", "one line", '
-            '"one sentence" or "a short answer" selects lite.',
+            'A request in the current message for "no headings", "one line" or '
+            '"one sentence", in any words, selects lite.',
             three,
         )
         self.assertIn('A request for "full brief" selects full.', three)
@@ -4000,6 +4000,45 @@ class LiteTier(unittest.TestCase):
         tests = (ROOT / "tests/evaluation/evaluation-tests.md").read_text()
         a2 = {p["id"]: p for p in EVAL.parse_prompts(tests)}["A2"]["expected"]
         self.assertIn('"Quick one" selects no tier', a2)
+        # Second review: the list matches by meaning, and "a short answer" is not on it.
+        self.assertNotIn("a short answer", three)
+        self.assertNotIn("invites a short answer", a2)
+        self.assertIn("is not a request of the list", a2)
+        a3 = {p["id"]: p for p in EVAL.parse_prompts(tests)}["A3"]["expected"]
+        self.assertIn('"Do not use any headings" means "no headings"', a3)
+        for page in ("README.md", "docs/reference/deterministic-tests.md"):
+            text = (ROOT / page).read_text()
+            self.assertIn("in any words", text, page)
+            self.assertNotIn('"a short answer"', text, page)
+
+    # Second review: with no assumption, no assumption log is asked (3.2 item 3).
+    def test_information_holds_any_assumption_log(self):
+        self.assertIn(
+            "It holds the evidence (Section 5.1), any assumption log (Section 5.2), "
+            "and the alternative considered (Section 5.3).",
+            rules_section(3),
+        )
+        self.assertIn("any assumption log", rule_map_rows()["3.2.3"][2])
+
+    # Second review: a judge gates the source of a lite answer, as no script can see it.
+    def test_a_judge_checks_the_source_of_a_lite_answer(self):
+        rubric = EVAL.rubric_text(
+            (ROOT / "tests/evaluation/evaluation-tests.md").read_text()
+        )
+        self.assertIn(
+            "A judge checks that it names its source or carries a label.", rubric
+        )
+        self.assertIn(
+            "a person reads the 36 answers", (R2S_PLAN / "README.md").read_text()
+        )
+
+    # Second review, low: the map rows are true, and the assumption line of a lite answer.
+    def test_the_map_rows_of_5_4_5_and_the_lite_assumption_are_true(self):
+        self.assertNotIn("is one sentence", rule_map_rows()["5.4.5"][2])
+        case = RULE_MAP.read_text().split("### An assumption in a lite answer", 1)[1]
+        case = case.split("\n### ", 1)[0]
+        self.assertIn("precedence", case)
+        self.assertIn("sentences", case)
 
     # Invariant 3: the order of Section 0 is kept, and the tier rule ranks as Section 3.
     def test_section_0_keeps_its_order_and_names_no_tier(self):
@@ -4078,6 +4117,10 @@ class LiteTier(unittest.TestCase):
     def test_4_6_says_that_its_forms_are_not_hedges(self):
         section_46 = rules_section(4).split("### 4.6 ", 1)[1]
         self.assertIn("These forms are not hedges.", section_46)
+        self.assertIn(
+            "You MUST state uncertainty where the recommendation depends on an uncertain fact.",
+            section_46,
+        )
         self.assertIn(
             "words that weaken without stating a probability", rules_section(4)
         )
