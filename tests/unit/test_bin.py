@@ -1542,7 +1542,7 @@ class PlatformNotice(unittest.TestCase):
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertIn(NOTICE_SUPPORTED, result.stdout + result.stderr)
                 self.assertIn(NOTICE_UNTESTED, result.stdout + result.stderr)
-                self.assertIn("installed rules 0.11", result.stdout)
+                self.assertIn("installed rules 0.12", result.stdout)
 
     def test_no_sentence_says_the_rules_work_with_any_provider(self):
         opposite = {
@@ -2947,13 +2947,12 @@ class OneLineSelfTest(unittest.TestCase):
         self.assertIn("rules version", item)
         self.assertNotIn("15 lines", item)
 
-    # Invariant 5: the change waits under [Unreleased], flagged breaking, at version 0.11.
-    def test_changelog_flags_the_one_line_self_test_as_breaking_under_unreleased(self):
-        changelog = (ROOT / "CHANGELOG.md").read_text()
-        unreleased = changelog.split("## [Unreleased]", 1)[1].split("\n## [", 1)[0]
+    # Invariant 5: the change is in 0.12.0, flagged breaking.
+    def test_changelog_flags_the_one_line_self_test_as_breaking_in_0_12_0(self):
+        unreleased = changelog_section("0.12.0")
         self.assertRegex(unreleased, r"\*\*Breaking:\*\* [^\n]*self-test is one line")
-        self.assertEqual(json.loads((ROOT / "version.json").read_text())["minor"], 11)
-        self.assertIn("\nVersion 0.11, ", RULES_PATH.read_text())
+        self.assertEqual(json.loads((ROOT / "version.json").read_text())["minor"], 12)
+        self.assertIn("\nVersion 0.12, ", RULES_PATH.read_text())
 
 
 def words_text(n, prefix="word"):
@@ -3115,13 +3114,12 @@ class VerbatimExemption(unittest.TestCase):
         self.assertIn("inline code span", exemptions)
         self.assertIn("4.1.8", exemptions)
 
-    def test_the_changelog_names_the_exemption_under_unreleased_at_version_0_11(self):
-        changelog = (ROOT / "CHANGELOG.md").read_text()
-        unreleased = changelog.split("## [Unreleased]", 1)[1].split("\n## [", 1)[0]
+    def test_the_changelog_names_the_exemption_in_0_12_0(self):
+        unreleased = changelog_section("0.12.0")
         self.assertRegex(unreleased, r"(?i)verbatim[^\n]*4\.1\.8|4\.1\.8[^\n]*verbatim")
         self.assertRegex(unreleased, r"5\.4\.3[^\n]*5\.1\.3")
-        self.assertEqual(json.loads((ROOT / "version.json").read_text())["minor"], 11)
-        self.assertIn("\nVersion 0.11, ", RULES_PATH.read_text())
+        self.assertEqual(json.loads((ROOT / "version.json").read_text())["minor"], 12)
+        self.assertIn("\nVersion 0.12, ", RULES_PATH.read_text())
 
 
 CHECKER = load("deterministic-tests.py")
@@ -3244,10 +3242,9 @@ class RepairMessage(unittest.TestCase):
     def test_the_reference_page_and_the_changelog_name_the_option(self):
         reference = (ROOT / "docs/reference/deterministic-tests.md").read_text()
         self.assertIn("| `--repair`", reference)
-        unreleased = (ROOT / "CHANGELOG.md").read_text()
-        unreleased = unreleased.split("## [Unreleased]", 1)[1].split("\n## [", 1)[0]
+        unreleased = changelog_section("0.12.0")
         self.assertIn("deterministic-tests.py --repair`", unreleased)
-        self.assertEqual(json.loads((ROOT / "version.json").read_text())["minor"], 11)
+        self.assertEqual(json.loads((ROOT / "version.json").read_text())["minor"], 12)
 
     # Invariant 4: the other forms print and exit as before.
     def test_the_forms_without_the_option_print_the_report_and_no_message(self):
@@ -3511,13 +3508,12 @@ class ClarityOverride(unittest.TestCase):
         howto = (ROOT / "docs/how-to/run-an-evaluation.md").read_text()
         self.assertRegex(howto, r"tests version 1\.8[^\n]*judge")
 
-    # Invariant 8: the changelog line, and the version stays 0.11.
-    def test_the_changelog_names_the_override_under_unreleased_at_version_0_11(self):
-        changelog = (ROOT / "CHANGELOG.md").read_text()
-        unreleased = changelog.split("## [Unreleased]", 1)[1].split("\n## [", 1)[0]
+    # Invariant 8: the changelog line of 0.12.0.
+    def test_the_changelog_names_the_override_in_0_12_0(self):
+        unreleased = changelog_section("0.12.0")
         self.assertRegex(unreleased, r"clarity override[^\n]*Section 0")
-        self.assertEqual(json.loads((ROOT / "version.json").read_text())["minor"], 11)
-        self.assertIn("\nVersion 0.11, ", RULES_PATH.read_text())
+        self.assertEqual(json.loads((ROOT / "version.json").read_text())["minor"], 12)
+        self.assertIn("\nVersion 0.12, ", RULES_PATH.read_text())
 
     # Review, low: a full run that includes O1 writes true tables.
     def test_the_tables_of_a_run_place_o1_at_its_level(self):
@@ -3802,15 +3798,14 @@ class Shrink(unittest.TestCase):
                         )
 
     # Invariant 7: the changelog, the version, and the size numbers of the pages.
-    def test_the_changelog_names_the_merges_under_unreleased_at_version_0_11(self):
-        changelog = (ROOT / "CHANGELOG.md").read_text()
-        unreleased = changelog.split("## [Unreleased]", 1)[1].split("\n## [", 1)[0]
+    def test_the_changelog_names_the_merges_in_0_12_0(self):
+        unreleased = changelog_section("0.12.0")
         self.assertRegex(
             unreleased, r"6\.7 is merged into 6\.4[^\n]*6\.8 is merged into 6\.1"
         )
         self.assertIn("docs/reference/rule-map.md", unreleased)
-        self.assertEqual(json.loads((ROOT / "version.json").read_text())["minor"], 11)
-        self.assertIn("\nVersion 0.11, ", self.new())
+        self.assertEqual(json.loads((ROOT / "version.json").read_text())["minor"], 12)
+        self.assertIn("\nVersion 0.12, ", self.new())
 
     def test_the_evaluation_page_gives_the_size_of_the_rules_file(self):
         page = (ROOT / "docs/explanation/what-the-evaluations-show.md").read_text()
@@ -4390,13 +4385,12 @@ class LiteTier(unittest.TestCase):
         self.assertEqual(record.ORDER[-1], "L1")
         self.assertIn("L1", record.DOMAIN)
 
-    # Invariant 7: breaking, version 0.11, README and pages.
-    def test_the_changelog_marks_the_lite_tier_breaking_at_version_0_11(self):
-        changelog = (ROOT / "CHANGELOG.md").read_text()
-        unreleased = changelog.split("## [Unreleased]", 1)[1].split("\n## [", 1)[0]
+    # Invariant 7: breaking, in 0.12.0, README and pages.
+    def test_the_changelog_marks_the_lite_tier_breaking_in_0_12_0(self):
+        unreleased = changelog_section("0.12.0")
         self.assertRegex(unreleased, r"\n- \*\*Breaking:\*\* [^\n]*lite tier")
-        self.assertEqual(json.loads((ROOT / "version.json").read_text())["minor"], 11)
-        self.assertIn("\nVersion 0.11, ", RULES_PATH.read_text())
+        self.assertEqual(json.loads((ROOT / "version.json").read_text())["minor"], 12)
+        self.assertIn("\nVersion 0.12, ", RULES_PATH.read_text())
 
     def test_the_readme_use_section_describes_the_lite_tier(self):
         use = (ROOT / "README.md").read_text().split("## Use the rules", 1)[1]
@@ -4447,3 +4441,177 @@ class LiteTier(unittest.TestCase):
         self.assertEqual(result["measures"][0]["candidate"]["n"], 4)
         self.assertTrue(result["pass"])
         self.assertIn("lite", (R1_PLAN / "README.md").read_text())
+
+
+def changelog_section(name):
+    """The text of one section of CHANGELOG.md, such as "Unreleased" or "0.12.0"."""
+    text = (ROOT / "CHANGELOG.md").read_text()
+    return text.split(f"## [{name}]", 1)[1].split("\n## [", 1)[0]
+
+
+RESULTS = ROOT / "tests/evaluation/results"
+COMPARE = (
+    "https://gitlab.com/thecastandbloomgroup/private/agent-operating-rules/-/compare"
+)
+# The run folders of 2 December 2026, with the answers of each.
+RUNS_OF_2_DECEMBER = {
+    "2026-12-02-rules-0.10-control": 288,
+    "2026-12-02-rules-0.12-form-0.11": 126,
+    "2026-12-02-rules-0.12-form-candidate": 126,
+    "2026-12-02-rules-0.12-form-short-control": 126,
+    "2026-12-02-rules-0.12-lite": 72,
+}
+RESULTS_OF_2_DECEMBER = (
+    "2026-12-02-rules-0.10-control-results.md",
+    "2026-12-02-rules-0.12-form-results.md",
+    "2026-12-02-rules-0.12-lite-results.md",
+)
+# What 0.12.0 does not contain, in the words of the changelog and of the page.
+LATER = (
+    "change 9",
+    "change 10",
+    "change 11",
+    "Remember",
+    "Create",
+    "Characterization",
+    "whole session",
+    "judged run of 0.12.0",
+)
+
+
+class Release0120(unittest.TestCase):
+    """Change-request release-0.12.0: the version, the record of the runs of 2 December,
+    what comes later, and the small faults that the series found."""
+
+    # Invariant 1: the version is 0.12.0 in each place that carries it.
+    def test_the_version_is_0_12_0_in_each_place(self):
+        version = json.loads((ROOT / "version.json").read_text())
+        self.assertEqual(
+            (version["major"], version["minor"], version["patch"]), (0, 12, 0)
+        )
+        self.assertIn("\nVersion 0.12, 2026-12-02. ", RULES_PATH.read_text())
+        changelog = (ROOT / "CHANGELOG.md").read_text()
+        self.assertIn("\n## [0.12.0] - 2026-12-02\n", changelog)
+        self.assertIn(f"\n[0.12.0]: {COMPARE}/v0.11.0...v0.12.0\n", changelog)
+        self.assertIn(f"\n[unreleased]: {COMPARE}/v0.12.0...main\n", changelog)
+        self.assertNotIn("\n- ", changelog_section("Unreleased"))
+
+    def test_the_installer_installs_rules_0_12(self):
+        with tempfile.TemporaryDirectory() as name:
+            result = subprocess.run(
+                ["sh", str(INSTALL), "--target", "codex", "--dir", name],
+                capture_output=True,
+                text=True,
+                cwd=ROOT,
+                check=False,
+            )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("installed rules 0.12", result.stdout)
+
+    def test_the_changelog_marks_the_two_breaking_changes_and_says_why_minor_rises(
+        self,
+    ):
+        section = changelog_section("0.12.0")
+        breaking = re.findall(r"\n- \*\*Breaking:\*\* [^\n]*", section)
+        self.assertEqual(len(breaking), 2)
+        self.assertTrue(any("self-test is one line" in b for b in breaking))
+        self.assertTrue(any("two tiers" in b for b in breaking))
+        self.assertRegex(section, r"breaking[^\n]*so the minor version rises")
+
+    # Invariant 4: what 0.12.0 does not contain, in the changelog and on the page.
+    def test_the_changelog_and_the_page_name_what_comes_later(self):
+        notes = changelog_section("0.12.0").split("### ", 1)[0]
+        page = (ROOT / "docs/explanation/what-the-evaluations-show.md").read_text()
+        page = page.split("### Later", 1)[1].split("\n## ", 1)[0]
+        for text in (notes, page):
+            for words in LATER:
+                self.assertIn(words, text)
+
+    # Invariant 3: each result of 2 December, with its source and its limits.
+    def test_the_page_gives_each_run_of_2_december_with_its_source(self):
+        page = (ROOT / "docs/explanation/what-the-evaluations-show.md").read_text()
+        self.assertNotIn("The rules were at versions 0.2 to 0.9 in these runs.", page)
+        runs = page.split("## Runs of 2 December 2026", 1)[1].split("\n## ", 1)[0]
+        for name in RESULTS_OF_2_DECEMBER:
+            self.assertIn(f"(../../tests/evaluation/results/{name})", runs)
+            self.assertTrue((RESULTS / name).exists(), name)
+        for words in (
+            "51.4%",
+            "46.5%",
+            "42.7%",
+            "medium confidence",
+            "0.0504",
+            "0.0051",
+            "17 of 18",
+            "16 of 18",
+            "2 of 36",
+            "not done",
+        ):
+            self.assertIn(words, runs)
+
+    def test_each_run_of_2_december_is_stored_as_the_earlier_runs(self):
+        for name, answers in RUNS_OF_2_DECEMBER.items():
+            folder = RESULTS / name
+            for part in ("run.json", "calls.csv", "scores.csv", "summary.md"):
+                self.assertTrue((folder / part).exists(), f"{name}/{part}")
+            self.assertTrue((folder / "responses").is_dir(), name)
+            self.assertFalse((folder / "judgments").exists(), name)
+            with (folder / "script-checks.csv").open() as f:
+                self.assertEqual(len(list(csv.DictReader(f))), answers, name)
+
+    # Invariant 2: no README sentence contradicts the page.
+    def test_the_readme_gives_the_runs_the_levels_and_the_cost_per_response(self):
+        readme = (ROOT / "README.md").read_text()
+        harness = readme.split("## Harnesses used for testing", 1)[1].split("\n## ", 1)[
+            0
+        ]
+        self.assertNotIn("It covers the rules versions 0.2 to 0.9.", harness)
+        for words in ("2026-12-02", "rules 0.10", "0.12 candidate", "lite tier"):
+            self.assertIn(words, harness)
+        for level in ("Understand", "Evaluate", "Organization", "Origination"):
+            self.assertIn(level, harness)
+        self.assertIn("No run measures Remember, Create or Characterization", harness)
+        cost = readme.split("## Cost notes", 1)[1].split("\n## ", 1)[0]
+        for words in ("0.0504", "0.0051", "what-the-evaluations-show.md"):
+            self.assertIn(words, cost)
+
+    # Invariant 5: the small faults that the series found.
+    def test_the_plan_estimate_uses_the_measured_output_of_an_executor_call(self):
+        # Arm 0.11 of run R1 used 5,894 output tokens for each executor call.
+        self.assertGreaterEqual(EVAL.ESTIMATE["executor"][1], 5894)
+
+    def test_score_arms_counts_the_answers_of_an_arm_with_no_script_checks(self):
+        module = load("score-arms.py")
+        with tempfile.TemporaryDirectory() as name:
+            root = Path(name)
+            for arm, passes in (("control", 3), ("candidate", 2)):
+                folder = root / arm
+                folder.mkdir()
+                rows = ["rules_version,pass,response_file"] + [
+                    f"0.10,{'yes' if i < passes else 'no'},r/{i // 2}.md"
+                    for i in range(8)
+                ]
+                (folder / "scores.csv").write_text("\n".join(rows) + "\n")
+                (folder / "calls.csv").write_text(
+                    "input_tokens,cost_usd,status\n10,0.5,ok\n"
+                )
+            out = root / "result.json"
+            with contextlib.redirect_stdout(io.StringIO()):
+                module.main(
+                    [
+                        str(CONTROL_PLAN / "plan.json"),
+                        "--control",
+                        str(root / "control"),
+                    ]
+                    + ["--candidate", str(root / "candidate"), "--out", str(out)]
+                )
+            result = json.loads(out.read_text())
+        self.assertEqual(result["control"]["answers"], 4)
+        self.assertEqual(result["candidate"]["answers"], 4)
+
+    def test_a_sandbox_run_records_the_self_test_form_and_the_tier(self):
+        rules = RULES_PATH.read_text()
+        record = RUN_PSY.run_record("2026-12-02", rules, "rules.md", ["P1"], 1, {})
+        self.assertEqual(record["selftest_form"], "one-line")
+        self.assertTrue(record["lite_tier"])
+        self.assertEqual(record["rules_version"], "0.12")
