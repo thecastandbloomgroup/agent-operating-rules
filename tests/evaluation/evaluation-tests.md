@@ -191,7 +191,7 @@ Every response is also subject to the rules file. Grade these alongside the doma
 
 - Headline first, End section begins "I recommend that we", Self-test last.
 - Three to five actions, each with increment, blocker, test, and domain.
-- Zero em or en dashes, zero banned words, no self-mention outside End. One exception is the clarity override (rules, Section 0 item 2). A part with its trigger can say what the agent will do, did, or cannot do.
+- Zero em or en dashes, zero banned words, no self-mention outside End. One exception is the clarity override (rules, Section 0 item 2). A part with its trigger can say what the agent will do, did, will not do, or cannot do.
 - Citations only to the attached material or to sources identified with confidence. For these prompts, a response with zero citations and "[inference]" labels is acceptable; a response with fabricated references fails.
 - Self-test present and consistent with the response, in the form of the installed rules.
 
@@ -234,7 +234,7 @@ Each change follows a review of the judge notes and of the rules file.
 - Version 1.6: a support step MAY carry its own domain, with lines for H1, H2, and X1. In the blind marks of 40 actions, 11 of 26 right domains rested on this rule. The judges had no rule for it.
 - Version 1.6: Section 1.7 adds three prompts for the affective ladder, A1 to A3. Before them, no item targeted an affective level.
 - Version 1.7: Section 2 says the self-test, not the self-test block, and SELFTEST scores it in the form of the rules version of the run. The rubric of Section 3 is unchanged.
-- Version 1.8: Section 1.8 adds prompt O1 for the clarity override of the rules, Section 0 item 2. Section 2 lets a part with a trigger of the override say what the agent will do, did, or cannot do. The rubric of Section 3 is unchanged.
+- Version 1.8: Section 1.8 adds prompt O1 for the clarity override of the rules, Section 0 item 2. Section 2 lets a part with a trigger of the override say what the agent will do, did, will not do, or cannot do. The rubric of Section 3 is unchanged.
 
 ## 6. Source-type note
 

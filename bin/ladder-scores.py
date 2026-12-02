@@ -46,7 +46,13 @@ LADDERS = {
     ],
 }
 # The level of the structure check of each prompt of tests 1.7. Other prompts: Receiving.
-AFFECTIVE = {"A1": "Responding", "A2": "Valuing", "A3": "Organization"}
+# O1 of tests 1.8 tests the clarity override, a rule of precedence.
+AFFECTIVE = {
+    "A1": "Responding",
+    "A2": "Valuing",
+    "A3": "Organization",
+    "O1": "Organization",
+}
 PASS_RATE, MIN_TRIALS, TOLERANCE = 0.8, 20, 0.05
 SCHEMA_VERSION = "1.0"
 # The levels that a judge grades, with the lower kappa of the two judges against a
