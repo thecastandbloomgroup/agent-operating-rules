@@ -214,13 +214,13 @@ The last line of every response MUST be this line, filled in:
 Self-test: assumptions logged yes, evidence yes, sources yes, source types yes, alternative yes, actions complete yes, tests first yes, domains yes, domain order yes, transitions yes
 ```
 
-Each value is yes or no, and the line needs no heading. A name is yes when the response meets its rule:
+Each value is yes or no, and alternative can also be "not applicable". The line needs no heading. A name is yes when the response meets its rule:
 
 - assumptions logged: Section 5.2.
 - evidence: Section 5.1.
 - sources: Section 5.4 item 2.
 - source types: Section 5.4 items 4 and 5.
-- alternative: Section 5.3. Write "not applicable" when no alternative exists.
+- alternative: Section 5.3, or "not applicable" when no alternative exists.
 - actions complete: Section 6.3.
 - tests first: Section 6.4.
 - domains: a Cynefin domain on each action (Section 6.3).

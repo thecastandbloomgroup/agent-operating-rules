@@ -49,7 +49,7 @@ actions = CHECKER.actions
 
 def sections(text):
     """The sections of an answer under the seven heading names, in order, with their bodies.
-    A Self-test block with no heading of its own starts a Self-test section."""
+    A fenced self-test with no heading of its own starts a Self-test section."""
     marks = headings(text)
     if not any(m.group(1).lower() == "self-test" for m in marks):
         text = re.sub(r"(?m)^(```[a-z]*\n)(?=Self-test\s*\n)", r"Self-test\n\1", text)
@@ -115,7 +115,7 @@ def plain_structure(text, form="lines"):
 
 def with_headings(text):
     """Mark the parts of an answer that has no headings, so that the other checks can
-    read it: Information up to the recommendation, End up to the Self-test block."""
+    read it: Information up to the recommendation, End up to the self-test."""
     text = re.sub(r"(?m)^(?=I recommend that we)", "## End\n", text, count=1)
     return "## Information\n" + text
 
@@ -203,7 +203,7 @@ def long_sentences(text):
 
 
 def selftest(text):
-    """The lines of the Self-test block, as {name: value}."""
+    """The lines of the self-test of the forms before 0.12, as {name: value}."""
     body = section(text, "Self-test")
     m = re.search(r"(?s)```[a-z]*\n(.*?)```", body)
     lines = (m.group(1) if m else body).split("\n")
@@ -228,9 +228,12 @@ ONE_LINE_FIELDS = (
     "domain order",
     "transitions",
 )
-# The first rules version of each form of the self-test, newest first. A run names its
-# rules version in run.json, so each answer is scored by the form of its own version.
+# The forms of the self-test. run.json of a run names the form that Section 7 of its rules
+# text gives (bin/run-evaluation.py). A stored run with no recorded form gets the form of
+# its rules version: the first version of each form, newest first. "none": the rules text
+# has no Self-test section, as a short control prompt, so no self-test is scored.
 FORMS = (((0, 12), "one-line"), ((0, 11), "0.11"), ((0,), "lines"))
+FORM_NAMES = ("one-line", "0.11", "lines", "none")
 SELFTEST_LINE = re.compile(
     r"(?m)^(```[a-z]*\n)?([ \t]*\**Self-test\**:\**)[ \t]+(?=\S)"
 )
@@ -238,12 +241,42 @@ SELFTEST_LINE = re.compile(
 
 def selftest_form(version):
     """The form of the self-test of a rules version: "lines" up to 0.10, "0.11", or
-    "one-line" from 0.12. A missing or unknown version gets the form of the present rules."""
-    parts = re.match(r"(\d+(?:\.\d+)*)", version or "")
-    if not parts:
-        return FORMS[0][1]
-    numbers = tuple(int(n) for n in parts.group(1).split("."))
+    "one-line" from 0.12. A text that is no version, such as "unknown", is an error."""
+    if not re.fullmatch(r"\d+(?:\.\d+)+", version or ""):
+        raise ValueError(
+            f"rules version {version!r} is no version, and run.json records no selftest_form"
+        )
+    numbers = tuple(int(n) for n in version.split("."))
     return next(form for first, form in FORMS if numbers >= first)
+
+
+def selftest_form_of_rules(text):
+    """The form of the self-test that Section 7 of a rules text gives: "one-line" when its
+    block is one line that starts with "Self-test:", "0.11" when the block has the yes/no
+    label line of 0.11, "lines" for another block, and "none" with no Self-test section."""
+    m = re.search(r"(?ms)^## \d+\. Self-test\s*$(.*?)(?=^## |\Z)", text)
+    block = re.search(r"(?s)```[a-z]*\n(.*?)```", m.group(1)) if m else None
+    if not block:
+        return "none"
+    lines = [line for line in block.group(1).splitlines() if line.strip()]
+    if len(lines) == 1 and lines[0].startswith("Self-test:"):
+        return "one-line"
+    if any(
+        line.startswith("Every action in End has a Cynefin domain label")
+        for line in lines
+    ):
+        return "0.11"
+    return "lines"
+
+
+def form_of_run(meta):
+    """The self-test form of a run: the one that run.json records, or the one of its version."""
+    form = meta.get("selftest_form")
+    if form is None:
+        return selftest_form(meta.get("rules_version"))
+    if form not in FORM_NAMES:
+        raise ValueError(f"run.json names an unknown selftest_form {form!r}")
+    return form
 
 
 def one_line_heading(text):
@@ -335,18 +368,18 @@ def selftest_right(reported, actual):
     return results
 
 
-def run_version(path):
-    """The rules version that run.json of the run folder of an answer names, or None."""
+def run_meta(path):
+    """run.json of the run folder of an answer, or {} when the folder has none."""
     meta = Path(path).resolve().parent.parent.parent / "run.json"
-    return json.loads(meta.read_text()).get("rules_version") if meta.exists() else None
+    return json.loads(meta.read_text()) if meta.exists() else {}
 
 
-def score(path, words=None, version=None):
+def score(path, words=None, form=None):
     """The script checks of one answer file. words: a banned-word list, as load_words gives.
-    version: the rules version of the answer; by default, the one of its run folder."""
+    form: the self-test form of the answer; by default, the one of its run folder."""
     text = Path(path).read_text()
     text = text.split("\n", 2)[2] if text.count("\n") >= 2 else text  # the header line
-    form = selftest_form(version or run_version(path))
+    form = form or form_of_run(run_meta(path))
     plain = Path(path).stem.split("-s")[0] in NO_HEADINGS
     if form == "one-line" and not plain:
         text = one_line_heading(text)
@@ -388,19 +421,22 @@ def score(path, words=None, version=None):
         lines = selftest_one_line(section(text, "Self-test"), actual)
     elif form == "0.11":
         lines = selftest_0_11(selftest(text), actual)
-    else:
+    elif form == "lines":
         lines = selftest_right(selftest(text), actual)
+    else:  # "none": the rules text has no self-test, so no part of the answer is one
+        lines = {}
+        struct["selftest_last"] = ""
     row = {
         **actual,
         "reasoned": sum(1 for d, r in labels if d and r),
         **columns,
         **struct,
-        "structure": all(struct.values()),
+        "structure": all(v for v in struct.values() if v != ""),
         "no_long_sentence": actual["long"] == 0,
         "no_first_person": actual["first_person"] == 0,
         "selftest_lines": len(lines),
         "selftest_wrong": ";".join(k for k, v in lines.items() if not v),
-        "selftest_right": bool(lines) and all(lines.values()),
+        "selftest_right": "" if form == "none" else bool(lines) and all(lines.values()),
     }
     row["language"] = (
         actual["dashes"] == 0
@@ -416,6 +452,7 @@ def score(path, words=None, version=None):
 def score_run(run_dir, words=None):
     run_dir = Path(run_dir)
     meta = json.loads((run_dir / "run.json").read_text())
+    form = form_of_run(meta)
     rows = []
     for path in sorted((run_dir / "responses").glob("*/*.md")):
         rows.append(
@@ -424,7 +461,7 @@ def score_run(run_dir, words=None):
                 "model": path.parent.name,
                 "prompt_id": path.stem.split("-s")[0],
                 "file": str(path.relative_to(run_dir)),
-                **score(path, words, meta["rules_version"]),
+                **score(path, words, form),
             }
         )
     if rows:
@@ -455,11 +492,23 @@ def table(meta, rows):
     head = "| Rate | All | " + " | ".join(models) + " |"
     out = [f"Rules {meta['rules_version']}: {len(rows)} answers", "", head]
     out.append("| --- " * (len(models) + 2) + "|")
+    unscored = rows and all(r["selftest_right"] == "" for r in rows)
     for name, column in RATES.items():
+        if column == "selftest_right" and unscored:
+            out.append(f"| {name} | not scored |" + " |" * len(models))
+            continue
         cells = [f"{rate(rows, column)[0]:.0%}"]
         for m in models:
             cells.append(f"{rate([r for r in rows if r['model'] == m], column)[0]:.0%}")
         out.append(f"| {name} | " + " | ".join(cells) + " |")
+    if unscored:
+        out += [
+            "",
+            (
+                "Self-test not scored: the rules text of this run has no Self-test section "
+                "(selftest_form none). STRUCTURE leaves out the self-test."
+            ),
+        ]
     return "\n".join(out)
 
 
