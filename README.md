@@ -57,7 +57,7 @@ The setups differ in the tools and in the messages that a call carries:
 The [evaluation page](docs/explanation/what-the-evaluations-show.md) gives the results of each setup. Each result covers these rules versions:
 
 - A single call: rules 0.5.1 for the cognitive table, 0.6 for the affective table, and 0.7 and 0.8 for the later probes. A form run of 2026-11-18 compared the cuts that became rules 0.11 with rules 0.10 ([results](tests/evaluation/results/2026-11-18-rule-cuts-form-results.md)).
-- A single call on 2026-12-02: a judged run of rules 0.10 was the control of two judged runs of 0.11.0. Run R1 compared the form and the cost of rules 0.11, the 0.12 candidate and a short control. Run R2s tested the lite tier of the 0.12 candidate.
+- A single call on 2026-12-02: a judged run of rules 0.10 was the control of two judged runs of 0.11.0. Run R1 compared the form and the cost of rules 0.11, the 0.12 candidate and a short control. Run R2s tested the lite tier on the 0.12.0 text at 224e735.
 - A sandbox run: rules 0.8 for the four-sample run, and 0.9 for the 20-trial runs of the psychomotor table.
 - A run with a second turn: rules 0.6 and 0.7 for the challenge study. The page gives the repair results, inside its range of 0.2 to 0.9.
 
