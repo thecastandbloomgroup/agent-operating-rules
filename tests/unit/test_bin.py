@@ -4497,7 +4497,11 @@ class Release0120(unittest.TestCase):
         self.assertIn(f"\n[0.12.0]: {COMPARE}/a5fd300...v0.12.0\n", changelog)
         self.assertNotIn("/v0.11.0", changelog)
         self.assertIn(f"\n[unreleased]: {COMPARE}/v0.12.0...main\n", changelog)
-        self.assertNotIn("\n- ", changelog_section("Unreleased"))
+        # Each entry of 0.12.0 left Unreleased. A later change adds its own entry.
+        released = changelog_section("0.12.0")
+        for line in changelog_section("Unreleased").splitlines():
+            if line.startswith("- "):
+                self.assertNotIn(line, released)
 
     def test_the_installer_installs_rules_0_12(self):
         with tempfile.TemporaryDirectory() as name:
