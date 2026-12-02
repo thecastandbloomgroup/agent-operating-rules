@@ -1,0 +1,16 @@
+{
+  "date": "2026-12-02",
+  "rules_version": "0.11.0",
+  "rules_file": "/builds/thecastandbloomgroup/private/agent-operating-rules/sources/model-operating-rules.md",
+  "selftest_form": "one-line",
+  "lite_tier": true,
+  "tests_version": "1.10",
+  "no_judge": true,
+  "prompts": [
+    "A1",
+    "A2",
+    "A3",
+    "L1"
+  ],
+  "samples": 3
+}

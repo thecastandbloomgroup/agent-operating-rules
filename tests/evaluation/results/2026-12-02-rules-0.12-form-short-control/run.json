@@ -1,0 +1,18 @@
+{
+  "date": "2026-12-02",
+  "rules_version": "unknown",
+  "rules_file": "tests/evaluation/results/2026-12-02-rules-0.12-form-plan/control-prompt.md",
+  "selftest_form": "none",
+  "tests_version": "1.9",
+  "no_judge": true,
+  "prompts": [
+    "X1",
+    "X2",
+    "H2",
+    "T2",
+    "A1",
+    "A2",
+    "A3"
+  ],
+  "samples": 3
+}

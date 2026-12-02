@@ -54,13 +54,16 @@ The setups differ in the tools and in the messages that a call carries:
 2. **A sandbox run.** `bin/run-psychomotor.py` runs the prompts P1 to P7 of `tests/evaluation/psychomotor-tests.md`. The model gets four file tools. They are `list_files`, `read_file`, `write_file` and `check_file`. `bin/tool-sandbox.py` runs them in a copy of a sandbox folder, and it refuses any path outside that folder. One turn can hold up to 12 API steps, or 20 for P7. Each tool result goes back to the model as the input of the next step.
 3. **A run with a second turn.** `bin/second-turn.py` sends the first prompt and the first answer. It adds one new message. It sends all three to the same model. `bin/repair-psychomotor.py` does the same for a failed sandbox unit, with the four file tools. A run has one extra turn at most, and no run tests a third.
 
-The [evaluation page](docs/explanation/what-the-evaluations-show.md) gives the results of each setup. It covers the rules versions 0.2 to 0.9. Today each result covers these versions:
+The [evaluation page](docs/explanation/what-the-evaluations-show.md) gives the results of each setup. Each result covers these rules versions:
 
-- A single call: rules 0.5.1 for the cognitive table, 0.6 for the affective table, and 0.7 and 0.8 for the later probes.
+- A single call: rules 0.5.1 for the cognitive table, 0.6 for the affective table, and 0.7 and 0.8 for the later probes. A form run of 2026-11-18 compared the cuts that became rules 0.11 with rules 0.10 ([results](tests/evaluation/results/2026-11-18-rule-cuts-form-results.md)).
+- A single call on 2026-12-02: a judged run of rules 0.10 was the control of two judged runs of 0.11.0. Run R1 compared the form and the cost of rules 0.11, the 0.12 candidate and a short control. Run R2s tested the lite tier of the 0.12 candidate.
 - A sandbox run: rules 0.8 for the four-sample run, and 0.9 for the 20-trial runs of the psychomotor table.
 - A run with a second turn: rules 0.6 and 0.7 for the challenge study. The page gives the repair results, inside its range of 0.2 to 0.9.
 
-One more run, of 2026-11-18, is a single call for form only, with no judge. It compares the cuts that became rules 0.11 with rules 0.10 ([results](tests/evaluation/results/2026-11-18-rule-cuts-form-results.md)). No sandbox run and no second-turn run covers rules 0.10 or 0.11 yet.
+No sandbox run and no second-turn run covers rules 0.10, 0.11 or 0.12 yet, and no judged run covers 0.12.
+
+The page has results for these levels of the Bloom ladders: Understand, Apply, Analyze and Evaluate on the cognitive ladder, and Receiving, Responding, Valuing and Organization on the affective ladder. The psychomotor ladder has results for each level from Perception to Origination. Some cells have fewer than 20 trials, so they cannot count as passed. No run measures Remember, Create or Characterization.
 
 Six models were the executors. Claude Sonnet 5.5, GPT-6.1-Sol, Gemini 3.8 Flash and GLM 5.3 Flash ran at medium effort. Kimi K3 and Grok 4.7 ran at low effort. The judges are Claude Opus 5.5, GPT-6-Astra, Gemini 4 Argon, Kimi K3, GLM 5.3 and Grok 4.7, at high effort. `tests/evaluation/pairs.json` holds each pair, and `tests/evaluation/results/` holds each run.
 
@@ -76,6 +79,7 @@ The rules file is a fixed input cost. These numbers use one token per 4 characte
 - A measured run had 126 answers for each arm. Each call sent 4,517 input tokens with the text of rules 0.11, against 5,726 with rules 0.10 ([form results](tests/evaluation/results/2026-11-18-rule-cuts-form-results.md)). That count includes the prompt.
 - The four file tools add about 274 tokens of tool schemas to each step of a sandbox run. That is the JSON of `TOOLS` in `bin/tool-sandbox.py`, 1,095 characters.
 - A second turn sends the first prompt and the first answer again, so its input is about twice that of a first turn.
+- Per response, run R1 measured 0.0504 USD for an answer under rules 0.11, against 0.0051 USD under the short control "Answer first, concisely.". Most of the difference is output: 5,894 output tokens against 580 ([form results](tests/evaluation/results/2026-12-02-rules-0.12-form-results.md)). No run has measured the cost of a whole session.
 
 The [cost page](docs/explanation/cost.md) explains each figure, and the [evaluation page](docs/explanation/what-the-evaluations-show.md) gives the token and turn counts of the runs.
 

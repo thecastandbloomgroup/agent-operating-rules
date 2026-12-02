@@ -1,0 +1,202 @@
+{
+  "plan": "tests/evaluation/results/2026-12-02-rules-0.12-form-plan/plan.json",
+  "control": {
+    "run": "tests/evaluation/results/2026-12-02-rules-0.12-form-0.11",
+    "answers": 126,
+    "rules_version": "0.11"
+  },
+  "candidate": {
+    "run": "tests/evaluation/results/2026-12-02-rules-0.12-form-candidate",
+    "answers": 126,
+    "rules_version": "0.11.0"
+  },
+  "interval": "Wilson 95% per arm; Newcombe 95% for a difference",
+  "marks": [
+    {
+      "id": "checks",
+      "metric": [
+        "no_long_sentence",
+        "banned",
+        "dashes",
+        "no_first_person",
+        "structure",
+        "all_labelled",
+        "all_reasoned"
+      ],
+      "compare": "within",
+      "threshold_points": 10,
+      "measures": [
+        {
+          "metric": "no_long_sentence",
+          "control": {
+            "rate": 0.3571,
+            "n": 126,
+            "wilson_low": 0.2788,
+            "wilson_high": 0.4439
+          },
+          "candidate": {
+            "rate": 0.3333,
+            "n": 126,
+            "wilson_low": 0.257,
+            "wilson_high": 0.4195
+          },
+          "difference_points": -2.4,
+          "difference_interval_points": [
+            -13.9,
+            9.3
+          ]
+        },
+        {
+          "metric": "banned",
+          "control": {
+            "rate": 0.873,
+            "n": 126,
+            "wilson_low": 0.8037,
+            "wilson_high": 0.9203
+          },
+          "candidate": {
+            "rate": 0.8571,
+            "n": 126,
+            "wilson_low": 0.7855,
+            "wilson_high": 0.9077
+          },
+          "difference_points": -1.6,
+          "difference_interval_points": [
+            -10.2,
+            7.0
+          ]
+        },
+        {
+          "metric": "dashes",
+          "control": {
+            "rate": 0.9921,
+            "n": 126,
+            "wilson_low": 0.9564,
+            "wilson_high": 0.9986
+          },
+          "candidate": {
+            "rate": 1.0,
+            "n": 126,
+            "wilson_low": 0.9704,
+            "wilson_high": 1.0
+          },
+          "difference_points": 0.8,
+          "difference_interval_points": [
+            -2.2,
+            4.4
+          ]
+        },
+        {
+          "metric": "no_first_person",
+          "control": {
+            "rate": 0.9286,
+            "n": 126,
+            "wilson_low": 0.8698,
+            "wilson_high": 0.962
+          },
+          "candidate": {
+            "rate": 0.9206,
+            "n": 126,
+            "wilson_low": 0.8601,
+            "wilson_high": 0.9563
+          },
+          "difference_points": -0.8,
+          "difference_interval_points": [
+            -7.7,
+            6.1
+          ]
+        },
+        {
+          "metric": "structure",
+          "control": {
+            "rate": 0.9048,
+            "n": 126,
+            "wilson_low": 0.8409,
+            "wilson_high": 0.9447
+          },
+          "candidate": {
+            "rate": 0.8968,
+            "n": 126,
+            "wilson_low": 0.8315,
+            "wilson_high": 0.9387
+          },
+          "difference_points": -0.8,
+          "difference_interval_points": [
+            -8.5,
+            6.8
+          ]
+        },
+        {
+          "metric": "all_labelled",
+          "control": {
+            "rate": 0.9048,
+            "n": 126,
+            "wilson_low": 0.8409,
+            "wilson_high": 0.9447
+          },
+          "candidate": {
+            "rate": 0.9127,
+            "n": 126,
+            "wilson_low": 0.8504,
+            "wilson_high": 0.9506
+          },
+          "difference_points": 0.8,
+          "difference_interval_points": [
+            -6.6,
+            8.2
+          ]
+        },
+        {
+          "metric": "all_reasoned",
+          "control": {
+            "rate": 0.8651,
+            "n": 126,
+            "wilson_low": 0.7945,
+            "wilson_high": 0.914
+          },
+          "candidate": {
+            "rate": 0.8254,
+            "n": 126,
+            "wilson_low": 0.7498,
+            "wilson_high": 0.8818
+          },
+          "difference_points": -4.0,
+          "difference_interval_points": [
+            -13.0,
+            5.1
+          ]
+        }
+      ],
+      "pass": true
+    },
+    {
+      "id": "tokens",
+      "metric": "mean input tokens per call",
+      "compare": "fall",
+      "threshold_percent": 0,
+      "measures": [
+        {
+          "metric": "mean input tokens per call",
+          "control": 4503.8,
+          "candidate": 4478.8,
+          "fall_percent": 0.6
+        }
+      ],
+      "pass": true
+    },
+    {
+      "id": "cost",
+      "metric": "total cost of both arms in USD",
+      "compare": "below",
+      "threshold_usd": 10,
+      "measures": [
+        {
+          "metric": "cost_usd of both",
+          "value": 12.84
+        }
+      ],
+      "pass": false
+    }
+  ],
+  "pass": false
+}

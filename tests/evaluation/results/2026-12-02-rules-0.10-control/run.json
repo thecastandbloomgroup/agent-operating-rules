@@ -1,0 +1,25 @@
+{
+  "date": "2026-12-02",
+  "rules_version": "0.10",
+  "rules_file": "tests/evaluation/results/2026-12-02-rules-0.10-control-plan/rules-0.10.md",
+  "no_judge": false,
+  "prompts": [
+    "C1",
+    "C2",
+    "K1",
+    "K2",
+    "X1",
+    "X2",
+    "H1",
+    "H2",
+    "U1",
+    "U2",
+    "T1",
+    "T2",
+    "T3",
+    "A1",
+    "A2",
+    "A3"
+  ],
+  "samples": 3
+}

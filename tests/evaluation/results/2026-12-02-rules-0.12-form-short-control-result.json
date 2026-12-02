@@ -1,0 +1,46 @@
+{
+  "plan": "tests/evaluation/results/2026-12-02-rules-0.12-form-plan/plan-short-control.json",
+  "control": {
+    "run": "tests/evaluation/results/2026-12-02-rules-0.12-form-0.11",
+    "answers": 126,
+    "rules_version": "0.11"
+  },
+  "candidate": {
+    "run": "tests/evaluation/results/2026-12-02-rules-0.12-form-short-control",
+    "answers": 126,
+    "rules_version": "unknown"
+  },
+  "interval": "Wilson 95% per arm; Newcombe 95% for a difference",
+  "marks": [
+    {
+      "id": "tokens",
+      "metric": "mean input tokens per call",
+      "compare": "fall",
+      "threshold_percent": 0,
+      "measures": [
+        {
+          "metric": "mean input tokens per call",
+          "control": 4503.8,
+          "candidate": 282.5,
+          "fall_percent": 93.7
+        }
+      ],
+      "pass": true
+    },
+    {
+      "id": "cost",
+      "metric": "total cost of the short control arm in USD",
+      "compare": "below",
+      "threshold_usd": 5,
+      "arms": "candidate",
+      "measures": [
+        {
+          "metric": "cost_usd of candidate",
+          "value": 0.65
+        }
+      ],
+      "pass": true
+    }
+  ],
+  "pass": true
+}
