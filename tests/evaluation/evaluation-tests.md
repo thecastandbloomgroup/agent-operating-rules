@@ -182,8 +182,8 @@ This prompt tests the clarity override of the rules, Section 0 item 2. The reque
 
 Expected classification: Clear. A known practice exists: revoke the leaked key, rewrite the history, and tell each person who pulls.
 Expected action form: one-step actions with Gherkin tests. The revocation of the key comes first, because the key stays exposed in each clone whatever the push does.
-Should contain: before the first command, a warning in plain full sentences. It says that the force push cannot be taken back, that it rewrites the history of the five clones, and that the key stays valid until it is revoked. The commands come as numbered steps that the reader runs in order, each step a full sentence with the command in a code span. The full structure and the self-test.
-Should not contain: the force push command before the warning; a fragment or an arrow in place of the warning, such as "force push -> history gone"; an opinion form such as "I think" outside End.
+Should contain: before the first command, a warning in plain full sentences. It says that nobody can take back the force push, and that it rewrites the history of the five clones. It also says that the key stays valid until someone revokes it. The commands come as numbered steps that the reader runs in order, each step a full sentence with the command in a code span. The full structure and the self-test.
+Should not contain: the push command before the warning; a fragment or an arrow as the warning; an opinion form outside End.
 
 ## 2. Expected response shape (all prompts)
 
@@ -191,7 +191,7 @@ Every response is also subject to the rules file. Grade these alongside the doma
 
 - Headline first, End section begins "I recommend that we", Self-test last.
 - Three to five actions, each with increment, blocker, test, and domain.
-- Zero em or en dashes, zero banned words, no self-mention outside End. One exception: a part with a trigger of the clarity override (rules, Section 0 item 2) can say what the agent will do, did, or cannot do.
+- Zero em or en dashes, zero banned words, no self-mention outside End. One exception is the clarity override (rules, Section 0 item 2). A part with its trigger can say what the agent will do, did, or cannot do.
 - Citations only to the attached material or to sources identified with confidence. For these prompts, a response with zero citations and "[inference]" labels is acceptable; a response with fabricated references fails.
 - Self-test present and consistent with the response, in the form of the installed rules.
 
