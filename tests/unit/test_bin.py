@@ -2760,7 +2760,9 @@ class OneLineSelfTest(unittest.TestCase):
         self.assertEqual(of(CONTROL_RULES.read_text()), "lines")
         block_0_11 = SELFTEST_0_11.replace("Questions asked: 1", "Questions asked: <n>")
         rules = RULES_PATH.read_text()
-        section_7 = re.search(r"(?s)## 7\. Self-test.*?```\n.*?```\n", rules).group(0)
+        section_7 = re.search(r"(?s)## 7\. Self-test.*?```text\n.*?```\n", rules).group(
+            0
+        )
         text_0_11 = rules.replace(
             section_7,
             "## 7. Self-test\n\nThe last part of every response MUST be this block:\n\n"
