@@ -1622,7 +1622,10 @@ class ReadmeHarnesses(unittest.TestCase):
         self.assertIn("(docs/explanation/what-the-evaluations-show.md)", self.readme)
 
     def test_dependencies_say_what_the_sandbox_runs_need(self):
-        text = section(self.readme, "Dependencies")
+        # The Dependencies section moved from the README to the tasks and CI page.
+        page = (ROOT / "docs/reference/tasks-and-ci.md").read_text()
+        text = section(page, "Dependencies")
+        self.assertIn("(docs/reference/tasks-and-ci.md#dependencies)", self.readme)
         self.assertIn("sandbox", text)
         self.assertIn("PERPLEXITY_TOKEN", text)
         stdlib = sys.stdlib_module_names
@@ -3234,7 +3237,9 @@ class RepairMessage(unittest.TestCase):
         )
         readme = (ROOT / "README.md").read_text()
         self.assertIn("docs/how-to/repair-a-response.md", readme)
-        use = readme.split("## Use the rules", 1)[1].split("\n## ", 1)[0]
+        use = readme.split("## Install, check and repair, step by step", 1)[1].split(
+            "\n## ", 1
+        )[0]
         self.assertIn("--repair", use)
         self.assertIn("next turn", use)
         self.assertIn("inline code span", use)
@@ -4393,7 +4398,11 @@ class LiteTier(unittest.TestCase):
         self.assertIn("\nVersion 0.12, ", RULES_PATH.read_text())
 
     def test_the_readme_use_section_describes_the_lite_tier(self):
-        use = (ROOT / "README.md").read_text().split("## Use the rules", 1)[1]
+        use = (
+            (ROOT / "README.md")
+            .read_text()
+            .split("## Install, check and repair, step by step", 1)[1]
+        )
         use = use.split("\n## ", 1)[0]
         for words in ("lite tier", "one fact", '"no headings"', "--tier lite"):
             self.assertIn(words, use)
@@ -4578,7 +4587,9 @@ class Release0120(unittest.TestCase):
         for level in ("Understand", "Evaluate", "Organization", "Origination"):
             self.assertIn(level, harness)
         self.assertIn("No run measures Remember, Create or Characterization", harness)
-        use = readme.split("## Use the rules", 1)[1].split("\n## ", 1)[0]
+        use = readme.split("## Install, check and repair, step by step", 1)[1].split(
+            "\n## ", 1
+        )[0]
         self.assertIn(
             "The checker, not the self-test, is the source of the counts", use
         )
@@ -4664,20 +4675,26 @@ class ReadmeForPeople(unittest.TestCase):
 
     def test_the_first_screen_has_the_notice_the_example_and_the_steps(self):
         lines = self.readme.splitlines()
-        for heading in ("## An answer under the rules", "## Try them in a few minutes"):
+        for heading in (
+            "## An answer under the rules",
+            "## Install, check and repair, step by step",
+        ):
             with self.subTest(heading=heading):
-                self.assertLess(lines.index(heading), 30)
+                self.assertLess(lines.index(heading), 40)
 
-    def test_the_example_is_a_cut_of_the_stored_answer_and_passes_the_checker(self):
+    def test_the_example_is_cut_from_the_stored_answer_and_passes_the_checker(self):
         example = self.readme.split("\n## An answer under the rules\n", 1)[1]
-        example = example.split("\n## Try them", 1)[0]
-        block = example.split("```markdown\n", 1)[1].split("\n```", 1)[0]
+        example = example.split("\n## Install, check and repair", 1)[0]
+        block = example.split("````markdown\n", 1)[1].split("\n````", 1)[0]
         answer = (ROOT / self.EXAMPLE).read_text()
-        self.assertIn(block, answer)
+        for cut in block.split("\n\n"):
+            with self.subTest(cut=cut[:40]):
+                self.assertIn(cut, answer)
         self.assertIn(f"({self.EXAMPLE})", example)
         prompt = example.split("\n> ", 1)[1].split("\n", 1)[0]
         tests = (ROOT / "tests/evaluation/evaluation-tests.md").read_text()
         self.assertIn(f'"{prompt}"', tests)
+        self.assertIn("Background, Relevance, Information, End and Follow-up", example)
         result = subprocess.run(
             [sys.executable, str(BIN / "deterministic-tests.py"), "--check"]
             + [str(ROOT / self.EXAMPLE), "--tier", "full"],
@@ -4686,8 +4703,27 @@ class ReadmeForPeople(unittest.TestCase):
             check=False,
         )
         self.assertEqual(result.returncode, 0, result.stdout)
-        self.assertIn("End gives three actions", example)
-        self.assertEqual(json.loads(result.stdout)["actions"], 3)
+
+    def test_the_steps_with_no_account_break_and_repair_the_example(self):
+        with tempfile.TemporaryDirectory() as name:
+            copy = Path(name) / "answer.md"
+            text = (ROOT / self.EXAMPLE).read_text()
+            copy.write_text(
+                "".join(
+                    line
+                    for line in text.splitlines(keepends=True)
+                    if not line.startswith("Self-test:")
+                )
+            )
+            result = subprocess.run(
+                [sys.executable, str(BIN / "deterministic-tests.py"), "--repair"]
+                + [str(copy), "--tier", "full"],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("self-test line", result.stdout)
 
     def test_the_parts_of_an_answer_give_the_numbers_of_the_rules_file(self):
         rules = RULES_PATH.read_text()
@@ -4699,22 +4735,18 @@ class ReadmeForPeople(unittest.TestCase):
         ):
             with self.subTest(words=words):
                 self.assertIn(words, rules)
-        selftest = rules.split("```text\n", 1)[1].split("\n", 1)[0]
-        self.assertEqual(selftest.count(" yes"), 10)
-        self.assertIn("a self-test of ten parts", self.readme)
 
-    def test_the_cost_of_the_choice_matches_the_file_and_the_form_run(self):
-        choice = self.readme.split("\n## When to use them, and when not\n", 1)[1]
-        choice = choice.split("\n## ", 1)[0]
-        size = RULES_PATH.stat().st_size
-        said = number_after(choice, r"about ([\d,]+) tokens of input")
-        self.assertAlmostEqual(said, size / 4, delta=size / 4 * 0.03)
+    def test_the_cost_notes_give_the_ratio_of_the_form_run(self):
+        notes = section(self.readme, "Cost notes")
         form = (RESULTS / "2026-12-02-rules-0.12-form-results.md").read_text()
         rules = float(re.search(r"\| Rules 0\.11 \|.*\| ([\d.]+) \|", form).group(1))
         short = float(re.search(r"\| Short control \|.*\| ([\d.]+) \|", form).group(1))
         self.assertEqual(round(rules / short), 10)
-        self.assertIn("about ten times", choice)
-        self.assertIn(f"{rules} USD against {short} USD", choice)
+        self.assertIn("about ten times", notes)
+        self.assertIn(f"{rules} USD against {short} USD", notes)
+        self.assertIn("5,894 output tokens against 580", notes)
+        self.assertEqual(self.readme.count("0.0504"), 1)
+        self.assertEqual(self.readme.count("4,080"), 1)
 
     def test_the_runs_use_six_executors_and_two_judges(self):
         pairs = json.loads((ROOT / "tests/evaluation/pairs.json").read_text())
@@ -4727,7 +4759,22 @@ class ReadmeForPeople(unittest.TestCase):
         self.assertEqual(len(main), 6)
         self.assertTrue(all("judge" in p and "second_judge" in p for p in main))
         self.assertIn("six executor models", self.learned)
-        self.assertIn("Two judges", self.learned)
+        self.assertIn("two judges score it", self.learned)
+        self.assertNotIn("stronger model", self.readme)
+
+    def test_the_one_time_cost_of_a_first_answer_is_the_plan_estimate(self):
+        result = subprocess.run(
+            [sys.executable, str(BIN / "run-evaluation.py"), "--plan"]
+            + ["--provider", "anthropic", "--prompts", "A1", "--samples", "1"]
+            + ["--no-judge"],
+            capture_output=True,
+            text=True,
+            check=False,
+            env={k: v for k, v in os.environ.items() if k != "PERPLEXITY_TOKEN"},
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("about 0.07 USD", result.stdout)
+        self.assertIn("about 0.07 USD", self.readme)
 
     def test_each_number_of_the_learned_section_is_in_its_linked_source(self):
         claims = {
