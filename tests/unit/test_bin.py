@@ -2467,6 +2467,35 @@ class EvalTaskArguments(unittest.TestCase):
         self.assertIn("--no-judge", self.argv("NO_JUDGE=true"))
         self.assertNotIn("--no-judge", self.argv("NO_JUDGE=false"))
 
+    # Review, low: a typo in NO_JUDGE must not start a judged run.
+    def test_a_no_judge_value_other_than_true_false_or_empty_stops_the_task(self):
+        env = {k: v for k, v in os.environ.items() if k not in self.EVAL_VARIABLES}
+        for value, code in (
+            ("ture", 1),
+            ("yes", 1),
+            ("true", 0),
+            ("false", 0),
+            ("", 0),
+        ):
+            with self.subTest(value=value):
+                result = subprocess.run(
+                    [
+                        "task",
+                        "eval:plan",
+                        "PROMPTS=C1",
+                        "SAMPLES=1",
+                        f"NO_JUDGE={value}",
+                    ],
+                    cwd=BIN.parent,
+                    env=env,
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                )
+                self.assertEqual(result.returncode != 0, bool(code), result.stderr)
+                if code:
+                    self.assertIn("NO_JUDGE", result.stderr)
+
     def test_task_eval_passes_no_judge_to_each_provider(self):
         tasks = (BIN.parent / "Taskfile.yml").read_text()
         deps = tasks.split("\n  eval:\n", 1)[1].split("\n  eval:provider:", 1)[0]
@@ -2801,7 +2830,7 @@ class OneLineSelfTest(unittest.TestCase):
         )
         self.assertEqual(record["rules_version"], "0.11.0")
         self.assertEqual(record["selftest_form"], "one-line")
-        self.assertEqual(record["tests_version"], "1.8")
+        self.assertEqual(record["tests_version"], "1.9")
         control = EVAL.run_record(
             "2026-12-02", "unknown", "short.md", "Answer first, concisely.", True, [], 1
         )
@@ -3469,8 +3498,9 @@ class ClarityOverride(unittest.TestCase):
 
     def test_section_2_of_the_tests_names_the_override_at_version_1_8(self):
         text = (ROOT / "tests/evaluation/evaluation-tests.md").read_text()
-        self.assertIn("\nVersion 1.8, ", text)
-        self.assertEqual(EVAL.tests_version(text), "1.8")
+        # Change-request shrink raised the version to 1.9 (T3 names rule 6.4).
+        self.assertIn("\nVersion 1.9, ", text)
+        self.assertEqual(EVAL.tests_version(text), "1.9")
         self.assertIn("clarity override", EVAL.rubric_text(text))
         self.assertRegex(text, r"\n- Version 1\.8: [^\n]*O1[^\n]*Section 2")
         self.assertRegex(text, r"\n- Version 1\.7: Section 2 [^\n]*self-test")
@@ -3624,18 +3654,28 @@ class Shrink(unittest.TestCase):
         )
         self.assertIn("Write the test before the work in every kind.", item_4)
 
-    def test_6_8_is_merged_into_2_4_and_the_follow_up_names_2_4(self):
-        item_4 = re.search(r"(?m)^4\. (.+)$", rules_section(2)).group(1)
-        for sentence in (
-            "You MUST NOT ask a question and also give a recommendation that depends on its answer.",
-            "Give the recommendation for the most likely answer and log it as an assumption.",
-            "You MAY hedge the recommendation. If you do, you MUST state the condition that changes it.",
-        ):
-            self.assertIn(sentence, item_4)
+    # Review M1: the hedge rule keeps the rank of 6.8 ("everything else"), so the ban
+    # of 4.4 item 2 still wins over it, and 2.4 says only what it said at 0.11.
+    def test_6_8_is_merged_into_6_1_and_2_4_is_as_at_0_11(self):
+        old = re.search(r"(?m)^4\. (.+)$", RULES_0_11.read_text().split("\n## 2. ")[1])
+        new = re.search(r"(?m)^4\. (.+)$", rules_section(2))
+        self.assertEqual(new.group(1), old.group(1))
+        self.assertNotIn("hedge", rules_section(2))
+        item_1 = re.search(r"(?m)^1\. (.+)$", rules_section(6)).group(1)
         self.assertIn(
-            "conditions that change the recommendation (Section 2 item 4)",
-            rules_section(3),
+            "You MAY hedge it. If you do, you MUST state the condition that changes it.",
+            item_1,
         )
+        self.assertIn("If the budget assumption is false", item_1)
+        self.assertIn(
+            "conditions that change the recommendation (Section 6.1)", rules_section(3)
+        )
+        self.assertIn("6. Everything else.", rules_section(0))
+
+    def test_the_rule_map_says_the_hedge_rule_keeps_its_rank(self):
+        page = RULE_MAP.read_text()
+        self.assertNotIn("No rule of Sections 3 or 4 conflicts", page)
+        self.assertIn("4.4 item 2", page.split("### 6.8 into 6.1", 1)[1])
 
     def test_6_5_is_not_merged_and_keeps_its_five_domains_and_trade_off_rules(self):
         domains = rules_section(6).split("\n5. ", 1)[1]
@@ -3687,14 +3727,14 @@ class Shrink(unittest.TestCase):
     def test_the_merged_rows_name_their_new_items(self):
         rows = rule_map_rows()
         self.assertIn("`6.4`", rows["6.7"][1])
-        self.assertIn("`2.4`", rows["6.8"][1])
+        self.assertIn("`6.1`", rows["6.8"][1])
         self.assertIn("`2.4`", rows["2.4"][1])
         self.assertIn("`6.4`", rows["6.4"][1])
 
     def test_the_rule_map_gives_a_scope_case_for_each_merged_pair(self):
         page = RULE_MAP.read_text()
         cases = page.split("## Scope cases of the merged pairs", 1)[1]
-        for pair in ("6.7 into 6.4", "6.8 into 2.4", "3.3 into 7", "5.4.3 into 5.1.3"):
+        for pair in ("6.7 into 6.4", "6.8 into 6.1", "3.3 into 7", "5.4.3 into 5.1.3"):
             with self.subTest(pair=pair):
                 part = cases.split(f"### {pair}", 1)[1].split("\n### ", 1)[0]
                 for word in ("Case:", "Old:", "New:"):
@@ -3706,10 +3746,20 @@ class Shrink(unittest.TestCase):
         self.assertRegex(
             page, r"\| 0\.11 +\| Scope +\| 0\.12 place +\| Change and visible part +\|"
         )
+        for key, (_, _, change) in rule_map_rows().items():
+            with self.subTest(row=key):
+                self.assertIn("Visible:", change)
+
+    def test_the_rule_map_names_the_place_of_each_removed_sentence(self):
+        rows = rule_map_rows()
+        self.assertIn("One source can be primary for one claim", rows["5.4.5"][2])
+        self.assertIn("Write the acceptance test first", rows["6.4"][2])
+        self.assertIn("Write the test before the work in every kind", rows["6.4"][2])
 
     # Invariant 4: no reference to 6.7 or 6.8 outside the records.
     def test_the_references_to_6_7_name_6_4(self):
         tests = (ROOT / "tests/evaluation/evaluation-tests.md").read_text()
+        self.assertRegex(tests, r"\n- Version 1\.9, T3: [^\n]*6\.4")
         labels = (ROOT / "tests/evaluation/item-labels.yaml").read_text()
         self.assertIn("per rule 6.4, split until each action has one kind", tests)
         self.assertIn("per rule 6.4 the expected answer splits", labels)
@@ -3754,7 +3804,7 @@ class Shrink(unittest.TestCase):
         changelog = (ROOT / "CHANGELOG.md").read_text()
         unreleased = changelog.split("## [Unreleased]", 1)[1].split("\n## [", 1)[0]
         self.assertRegex(
-            unreleased, r"6\.7 is merged into 6\.4[^\n]*6\.8 is merged into 2\.4"
+            unreleased, r"6\.7 is merged into 6\.4[^\n]*6\.8 is merged into 6\.1"
         )
         self.assertIn("docs/reference/rule-map.md", unreleased)
         self.assertEqual(json.loads((ROOT / "version.json").read_text())["minor"], 11)
@@ -3801,8 +3851,21 @@ class Shrink(unittest.TestCase):
             "SAMPLES=3",
             "NO_JUDGE=true",
             "378 calls",
+            "4.10 USD",
+            "12.3 USD",
+            "5.5 USD",
         ):
             self.assertIn(line, readme)
+
+    # Review M2: R1 compares the whole 0.12 candidate, not only the merges.
+    def test_r1_readme_says_what_the_candidate_holds_and_the_limit_of_two_checks(self):
+        readme = (R1_PLAN / "README.md").read_text()
+        self.assertNotIn("shows whether the merges", readme)
+        self.assertIn("whole candidate of 0.12", readme)
+        for name in ("clarity override", "4.1.8", "5.1.3", "one-line self-test"):
+            self.assertIn(name, readme)
+        for column in ("`long_sentences`", "`first_person`"):
+            self.assertIn(column, readme)
 
     def test_score_arms_reads_the_r1_plan(self):
         module = load("score-arms.py")
